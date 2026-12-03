@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{SITE_TITLE}}</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>:root { --bg: {{BG_COLOR}}; --fg: {{FG_COLOR}}; }</style>
+</head>
+<body>
+  {{TOP_NAV}}
+
+  <div class="filter-bar">
+    <span class="meta">FILTER:</span>
+    <button type="button" class="nav-btn active" data-filter="all">[ ALL ]</button>
+    <button type="button" class="nav-btn" data-filter="game">[ GAMES ]</button>
+    <button type="button" class="nav-btn" data-filter="example">[ EXAMPLES ]</button>
+  </div>
+
+  <main class="grid" id="card-grid">
+    {{CARDS}}
+  </main>
+
+  <script>
+    document.querySelectorAll('[data-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const kind = btn.dataset.filter;
+        document.querySelectorAll('#card-grid .launch-box').forEach(card => {
+          card.style.display = (kind === 'all' || card.dataset.kind === kind) ? 'flex' : 'none';
+        });
+      });
+    });
+  </script>
+</body>
+</html>

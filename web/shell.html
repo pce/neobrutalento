@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ALLEGRO // C++23 WASM</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      padding: 0;
+      margin: 0;
+      background: var(--fg);
+      overflow: hidden;
+    }
+    #canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--fg);
+      z-index: 20;
+    }
+    .loader-card {
+      width: min(420px, 90vw);
+      padding: 20px;
+      --shadow-offset: 6px;
+      box-shadow: 6px 6px 0 var(--accent);
+    }
+    .loader-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 22px;
+      border: var(--border-w) solid var(--fg);
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+    #bar-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--fg);
+      transition: width 0.12s linear;
+    }
+    #status {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    .back-btn {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 10;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      opacity: 0.5;
+      --shadow-offset: 3px;
+    }
+    .back-btn:hover {
+      opacity: 1.0;
+      background: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div class="brutal-box loader-card">
+      <div class="loader-title">INITIALIZING WASM ENGINE...</div>
+      <div class="bar-wrap"><div id="bar-fill"></div></div>
+      <div id="status">Fetching binary &amp; preloaded assets...</div>
+    </div>
+  </div>
+
+  <a id="back-link" class="brutal-box back-btn" href="index.html">[&lt;- INDEX]</a>
+  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+  <script>
+    // Sync optional ?bg=...&fg=... theme query parameters & preserve on back link
+    (function() {
+      const p = new URLSearchParams(location.search);
+      if (p.get('bg')) document.documentElement.style.setProperty('--bg', '#' + p.get('bg').replace('#', ''));
+      if (p.get('fg')) document.documentElement.style.setProperty('--fg', '#' + p.get('fg').replace('#', ''));
+      if (location.search) {
+        document.getElementById('back-link').href = 'index.html' + location.search;
+      }
+    })();
+
+    var Module = {
+      canvas: (function() {
+        var c = document.getElementById('canvas');
+        c.addEventListener('webglcontextlost', function(e) {
+          alert('WebGL context lost. Please reload the page.');
+          e.preventDefault();
+        }, false);
+        return c;
+      })(),
+      setStatus: function(text) {
+        var statusEl = document.getElementById('status');
+        var barEl = document.getElementById('bar-fill');
+        var loaderEl = document.getElementById('loader');
+        if (!text) {
+          if (loaderEl) loaderEl.style.display = 'none';
+          return;
+        }
+        statusEl.textContent = text;
+        var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+        if (m && barEl) {
+          var pct = Math.min(100, Math.round((parseFloat(m[2]) / parseFloat(m[4])) * 100));
+          barEl.style.width = pct + '%';
+        }
+      },
+      onRuntimeInitialized: function() {
+        var loaderEl = document.getElementById('loader');
+        if (loaderEl) loaderEl.style.display = 'none';
+        document.getElementById('canvas').focus();
+      }
+    };
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ALLEGRO C++23 // DOD ENGINE DEMOS</title>
+  <style>
+    :root {
+      --bg: #F4F4F0;
+      --ink: #111111;
+      --accent: #D2D2CD;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "IBM Plex Mono", "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 36px 24px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    header {
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      background: var(--bg);
+      padding: 20px 24px;
+      margin-bottom: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    h1 { font-size: 22px; letter-spacing: 0.04em; }
+    .meta { font-size: 12px; font-weight: 700; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    a.tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg);
+      color: var(--ink);
+      text-decoration: none;
+      border: 2px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 18px;
+      min-height: 148px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.08s ease;
+    }
+    a.tile:hover {
+      background: var(--accent);
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+    a.tile.featured {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    a.tile.featured:hover {
+      background: #262624;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      opacity: 0.75;
+      margin-bottom: 6px;
+    }
+    .name {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .desc {
+      font-size: 12px;
+      line-height: 1.45;
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ALLEGRO 5 // C++23 DOD ENGINE</h1>
+    <div class="meta">ENTT ECS &bull; WEBGL 2 &bull; ZERO-COPY AUDIO</div>
+  </header>
+
+  <main class="grid">
+    <a class="tile featured" href="framework_demo.html">
+      <div>
+        <div class="tag">00 // CORE SHOWCASE</div>
+        <div class="name">FRAMEWORK DEMO</div>
+        <div class="desc">3D raymarched background shader, ping-pong post-FX, EnTT physics &amp; collapsible HUD panels.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="forest_jumper.html">
+      <div>
+        <div class="tag">PHASE 13 // RHYTHM</div>
+        <div class="name">01. FOREST JUMPER</div>
+        <div class="desc">Beat-boosted auto-jumper with swaying ping-pong branches and elastic flipper pads.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="infinite_world.html">
+      <div>
+        <div class="tag">PHASE 14 // 360 STREAMING</div>
+        <div class="name">02. INFINITE 360 WORLD</div>
+        <div class="desc">Deterministic 4-way chunk streaming, 2D tiling parallax and orbiting audio monoliths.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="fallen_walls.html">
+      <div>
+        <div class="tag">PHASE 15 // SURVIVAL</div>
+        <div class="name">03. FALLING WALLS</div>
+        <div class="desc">Timed crumble platforms with telegraph shake warnings and bass-synced collapses.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="streetball.html">
+      <div>
+        <div class="tag">MULTI-ACTOR // AI</div>
+        <div class="name">04. STREETBALL</div>
+        <div class="desc">3v3 team auto-focus switching, formation AI bots and seamless 2P drop-in toggle.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="brickbreax.html">
+      <div>
+        <div class="tag">PHASE 16 // ARCADE</div>
+        <div class="name">05. BRICKBREAX</div>
+        <div class="desc">Multi-hit armored bricks, angle/spin paddle deflection and triangular particle bursts.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="triangulation.html">
+      <div>
+        <div class="tag">PHASE 17 // GEOMETRY</div>
+        <div class="name">06. TRIANGULATION</div>
+        <div class="desc">Live radial triangulation web, N-gon polygon morphing and magnetic pointer gravity.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="audio_reactive.html">
+      <div>
+        <div class="tag">PHASE 18 // REAL-TIME DSP</div>
+        <div class="name">07. AUDIO DSP LAB</div>
+        <div class="desc">Zero-copy PCM bitcrusher, sample decimation, ring modulator and beat particle fountains.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="parallax_demo.html">
+      <div>
+        <div class="tag">PHASE 19 // 2.5D DEPTH</div>
+        <div class="name">08. PARALLAX INSPECTOR</div>
+        <div class="desc">5-layer depth plane inspector with live scroll multipliers, wind drift and audio zoom.</div>
+      </div>
+    </a>
+
+    <a class="tile" href="wuxia2.html">
+      <div>
+        <div class="tag">PHASE 20 // ACTION</div>
+        <div class="name">WUXIA 2</div>
+        <div class="desc">Fast-paced kung-fu combat with combo system, parry mechanics and particle FX.</div>
+      </div>
+    </a>
+  </main>
+</body>
+</html>
+
