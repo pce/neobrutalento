@@ -1,0 +1,112 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"><title>ALLEGRO // C++23 WASM</title><style>
+    :root {
+      --bg: #F4F4F0;
+      --ink: #111111;
+      --accent: #D2D2CD;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--ink);
+      color: var(--bg);
+      font-family: "IBM Plex Mono", "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+    }
+    #canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }
+    /* Brutalist Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--ink);
+      z-index: 20;
+    }
+    .card {
+      width: min(420px, 90vw);
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--accent);
+      padding: 20px;
+    }
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 22px;
+      border: 2px solid var(--ink);
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+    #bar-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--ink);
+      transition: width 0.12s linear;
+    }
+    #status {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    /* Top-left back link to index.html */
+    .back-btn {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 10;
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      opacity: 0.45;
+    }
+    .back-btn:hover { opacity: 1.0; background: var(--accent); }
+  </style></head><body> <div id=loader> <div class=card> <div class=title>INITIALIZING WASM ENGINE...</div> <div class=bar-wrap><div id=bar-fill></div></div> <div id=status>Fetching binary &amp; preloaded assets...</div> </div> </div> <a class=back-btn href=index.html>[&lt;- INDEX]</a> <canvas id=canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas> <script>
+    var Module = {
+      canvas: (function() {
+        var c = document.getElementById('canvas');
+        c.addEventListener('webglcontextlost', function(e) {
+          alert('WebGL context lost. Please reload the page.');
+          e.preventDefault();
+        }, false);
+        return c;
+      })(),
+      setStatus: function(text) {
+        var statusEl = document.getElementById('status');
+        var barEl = document.getElementById('bar-fill');
+        var loaderEl = document.getElementById('loader');
+        if (!text) {
+          if (loaderEl) loaderEl.style.display = 'none';
+          return;
+        }
+        statusEl.textContent = text;
+        var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+        if (m && barEl) {
+          var pct = Math.min(100, Math.round((parseFloat(m[2]) / parseFloat(m[4])) * 100));
+          barEl.style.width = pct + '%';
+        }
+      },
+      onRuntimeInitialized: function() {
+        var loaderEl = document.getElementById('loader');
+        if (loaderEl) loaderEl.style.display = 'none';
+        document.getElementById('canvas').focus();
+      }
+    };
+  </script> <script async type=text/javascript src=framework_demo.js></script></body></html>
