@@ -6,10 +6,10 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uFlashIntensity = 0.0f;       // 0.0 = none, 1.0 = max flash
-uniform float uFlashDuration = 0.5f;        // Duration in seconds
-uniform float uFlashType = 0.0f;            // 0 = white, 1 = strobe, 2 = pulse
-uniform float uFlashColor = 0.0f;           // 0.0 = white, 1.0 = red, 0.5 = yellow
+uniform float uFlashIntensity = 0.0;       // 0.0 = none, 1.0 = max flash
+uniform float uFlashDuration = 0.5;        // Duration in seconds
+uniform float uFlashType = 0.0;            // 0 = white, 1 = strobe, 2 = pulse
+uniform float uFlashColor = 0.0;           // 0.0 = white, 1.0 = red, 0.5 = yellow
 
 void main() {
     vec2 uv = varying_texcoord;

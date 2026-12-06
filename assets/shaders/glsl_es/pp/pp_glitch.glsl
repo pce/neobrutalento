@@ -6,12 +6,12 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uGlitchIntensity = 0.0f;      // 0.0 = none, 1.0 = max glitch
-uniform float uGlitchHorizontal = 0.0f;     // Horizontal displacement
-uniform float uGlitchVertical = 0.0f;       // Vertical displacement
-uniform float uGlitchColorShift = 0.0f;     // RGB color shift
-uniform float uGlitchPhase = 0.0f;          // Phase offset (animation)
-uniform float uGlitchRandom = 0.0f;         // 0.0 = deterministic, 1.0 = random
+uniform float uGlitchIntensity = 0.0;      // 0.0 = none, 1.0 = max glitch
+uniform float uGlitchHorizontal = 0.0;     // Horizontal displacement
+uniform float uGlitchVertical = 0.0;       // Vertical displacement
+uniform float uGlitchColorShift = 0.0;     // RGB color shift
+uniform float uGlitchPhase = 0.0;          // Phase offset (animation)
+uniform float uGlitchRandom = 0.0;         // 0.0 = deterministic, 1.0 = random
 
 void main() {
     vec2 uv = varying_texcoord;

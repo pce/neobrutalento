@@ -6,10 +6,10 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uRGBShiftIntensity = 0.0f;    // 0.0 = none, 1.0 = max shift
-uniform float uRGBShiftHorizontal = 2.0f;   // Horizontal shift in pixels
-uniform float uRGBShiftVertical = 0.0f;     // Vertical shift in pixels
-uniform float uRGBShiftPhase = 0.0f;        // Phase offset (animation)
+uniform float uRGBShiftIntensity = 0.0;    // 0.0 = none, 1.0 = max shift
+uniform float uRGBShiftHorizontal = 2.0;   // Horizontal shift in pixels
+uniform float uRGBShiftVertical = 0.0;     // Vertical shift in pixels
+uniform float uRGBShiftPhase = 0.0;        // Phase offset (animation)
 
 void main() {
     vec2 uv = varying_texcoord;

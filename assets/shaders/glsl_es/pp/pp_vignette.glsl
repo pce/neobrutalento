@@ -6,11 +6,11 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uVignetteDarkness = 0.3f;     // 0.0 = none, 1.0 = max dark
-uniform float uVignetteRadius = 0.8f;       // 0.0 = full screen, 1.0 = center only
-uniform float uVignetteSoftness = 0.5f;     // 0.0 = hard, 1.0 = soft
-uniform float uVignetteColor = 0.0f;        // 0.0 = black, 1.0 = white overlay
-uniform float uVignetteAnimated = 0.0f;     // 0.0 = static, 1.0 = pulsing
+uniform float uVignetteDarkness = 0.3;     // 0.0 = none, 1.0 = max dark
+uniform float uVignetteRadius = 0.8;       // 0.0 = full screen, 1.0 = center only
+uniform float uVignetteSoftness = 0.5;     // 0.0 = hard, 1.0 = soft
+uniform float uVignetteColor = 0.0;        // 0.0 = black, 1.0 = white overlay
+uniform float uVignetteAnimated = 0.0;     // 0.0 = static, 1.0 = pulsing
 
 void main() {
     vec2 uv = varying_texcoord;

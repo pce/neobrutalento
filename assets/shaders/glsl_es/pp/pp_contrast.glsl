@@ -6,13 +6,13 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uContrast = 1.0f;             // 0.5 = 50% contrast, 2.0 = 200%
-uniform float uBrightness = 1.0f;           // 0.5 = 50% brightness, 1.5 = 150%
-uniform float uSaturation = 1.0f;           // 0.0 = grayscale, 1.0 = full color
-uniform float uGamma = 2.2f;                // Gamma correction
-uniform float uColorTint = 0.0f;            // 0.0 = none, 1.0 = full tint
-uniform float uColorTintHue = 0.0f;         // Hue angle (0-360)
-uniform float uColorTintSat = 1.0f;         // Saturation (0-1)
+uniform float uContrast = 1.0;             // 0.5 = 50% contrast, 2.0 = 200%
+uniform float uBrightness = 1.0;           // 0.5 = 50% brightness, 1.5 = 150%
+uniform float uSaturation = 1.0;           // 0.0 = grayscale, 1.0 = full color
+uniform float uGamma = 2.2;                // Gamma correction
+uniform float uColorTint = 0.0;            // 0.0 = none, 1.0 = full tint
+uniform float uColorTintHue = 0.0;         // Hue angle (0-360)
+uniform float uColorTintSat = 1.0;         // Saturation (0-1)
 
 void main() {
     vec2 uv = varying_texcoord;

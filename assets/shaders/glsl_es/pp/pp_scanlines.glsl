@@ -6,10 +6,10 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uScanlineDensity = 4.0f;      // Line density (lines per screen height)
-uniform float uScanlineDarkness = 0.3f;     // 0.0 = none, 1.0 = max dark
-uniform float uScanlineAnimated = 0.0f;     // 0.0 = static, 1.0 = scrolling
-uniform float uScanlineOffset = 0.0f;       // Initial offset
+uniform float uScanlineDensity = 4.0;      // Line density (lines per screen height)
+uniform float uScanlineDarkness = 0.3;     // 0.0 = none, 1.0 = max dark
+uniform float uScanlineAnimated = 0.0;     // 0.0 = static, 1.0 = scrolling
+uniform float uScanlineOffset = 0.0;       // Initial offset
 
 void main() {
     vec2 uv = varying_texcoord;

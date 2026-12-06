@@ -7,11 +7,11 @@ uniform sampler2D al_tex; // Input texture
 uniform sampler2D al_depth; // Depth buffer
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uFocusDistance = 5.0f;        // Focus distance
-uniform float uFocusAperture = 0.01f;       // Aperture size (0.0 = infinity, 1.0 = wide open)
-uniform float uFocusBlur = 0.0f;            // 0.0 = sharp, 1.0 = max blur
-uniform float uFocusRadius = 1.0f;          // Focus radius
-uniform float uDoFIntensity = 0.8f;         // 0.0 = none, 1.0 = max blur
+uniform float uFocusDistance = 5.0;        // Focus distance
+uniform float uFocusAperture = 0.01;       // Aperture size (0.0 = infinity, 1.0 = wide open)
+uniform float uFocusBlur = 0.0;            // 0.0 = sharp, 1.0 = max blur
+uniform float uFocusRadius = 1.0;          // Focus radius
+uniform float uDoFIntensity = 0.8;         // 0.0 = none, 1.0 = max blur
 
 void main() {
     vec2 uv = varying_texcoord;

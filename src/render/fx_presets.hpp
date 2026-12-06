@@ -2,7 +2,7 @@
 #include <string_view>
 #include <algorithm>
 #include "render/pipeline.hpp"
-#include "core/assets.hpp"
+#include "render/shader_loader.hpp"
 #include "core/easing.hpp"
 
 struct ScreenTransition {
@@ -31,39 +31,33 @@ struct ScreenTransition {
 
 namespace render_fx {
 
-inline ALLEGRO_SHADER* load_fx_shader(AssetManager& assets, std::string_view filename) {
-    std::string p1 = std::string("shader/") + std::string(filename);
-    if (auto* s = assets.get_shader(p1, "shader/default_vert.glsl")) return s;
-    std::string p2 = std::string("shaders/") + std::string(filename);
-    return assets.get_shader(p2, "shaders/default_vert.glsl");
-}
-
-inline void register_phase7_passes(RenderPipeline& pipeline, AssetManager& assets) {
+inline void register_phase7_passes(RenderPipeline& pipeline, AssetManager& assets,
+                                   ShaderBackend backend = ShaderLoader::default_backend()) {
     auto add = [&](std::string_view id, std::string_view file, std::vector<ShaderParam> params, bool enabled = false) {
-        if (auto* sh = load_fx_shader(assets, file)) {
+        if (auto* sh = ShaderLoader::load(assets, ShaderDomain::Pp, file, "vert_default.glsl", backend)) {
             pipeline.add_pass(id, sh, std::move(params));
             pipeline.post_passes.back().enabled = enabled;
         }
     };
 
-    // Core & Impact FX
-    add("glitch",               "glitch.glsl",               { {"uIntensity", 0.0f}, {"uGlitch", 0.0f} }, true);
-    add("flash",                "flash.glsl",                { {"uIntensity", 0.0f} }, true);
-    add("rgb_shift",            "rgb_shift.glsl",            { {"uOffset", 0.003f}, {"uIntensity", 0.0f} });
-    add("chromatic_aberration", "chromatic_aberration.glsl", { {"uOffset", 0.004f}, {"uIntensity", 0.5f} });
-
-    // Motion & Optical FX
-    add("motion_blur",          "pp_motion_blur.glsl",       { {"uBlurAmount", 0.0f} }, true);
-    add("depth_of_field",       "depth_of_field.glsl",       { {"uFocalDepth", 0.5f}, {"uBlurRadius", 2.0f} });
+    // 1. Optical & Distortion Stage
+    add("motion_blur",          "pp_motion_blur.glsl",       { {"uBlurAmount", 0.0f}, {"uFocalPointX", 0.5f}, {"uFocalPointY", 0.5f} }, true);
     add("kaleidoscope",         "pp_kaleidoscope.glsl",      { {"uSegments", 6.0f}, {"uSpin", 0.25f} });
+    add("depth_of_field",       "pp_depth_of_field.glsl",    { {"uFocalDepth", 0.5f}, {"uBlurRadius", 2.0f} });
+    add("glitch",               "pp_glitch.glsl",            { {"uIntensity", 0.0f}, {"uGlitch", 0.0f} }, true);
+    add("rgb_shift",            "pp_rgb_shift.glsl",         { {"uOffset", 0.003f}, {"uIntensity", 0.0f} });
+    add("chromatic_aberration", "pp_chromatic_aberration.glsl", { {"uOffset", 0.004f}, {"uIntensity", 0.5f} });
+
+    // 2. Geometric & Transition Stage
     add("pp_triangulate",       "pp_triangulate.glsl",       { {"uCellSize", 24.0f}, {"uFadeProgress", 0.0f} });
 
-    // Brutalist Print & CRT Finish
-    add("dither",               "dither.glsl",               { {"uDitherMix", 0.25f}, {"uScale", 2.0f} });
-    add("contrast",             "contrast.glsl",             { {"uContrast", 1.15f}, {"uBrightness", 1.0f} });
-    add("scanlines",            "scanlines.glsl",            { {"uIntensity", 0.25f} });
-    add("film_grain",           "film_grain.glsl",           { {"uIntensity", 0.08f} });
-    add("vignette",             "vignette.glsl",             { {"uIntensity", 0.45f} });
+    // 3. Tonal & Print Finish Stage
+    add("contrast",             "pp_contrast.glsl",          { {"uContrast", 1.15f}, {"uBrightness", 1.0f} }, true);
+    add("dither",               "pp_dither.glsl",            { {"uDitherMix", 0.25f}, {"uScale", 2.0f} }, true);
+    add("scanlines",            "pp_scanlines.glsl",         { {"uIntensity", 0.25f} });
+    add("film_grain",           "pp_film_grain.glsl",        { {"uIntensity", 0.08f} }, true);
+    add("flash",                "pp_flash.glsl",             { {"uIntensity", 0.0f} }, true);
+    add("vignette",             "pp_vignette.glsl",          { {"uIntensity", 0.45f} }, true);
 }
 
 inline PostPass* find_pass(RenderPipeline& pipeline, std::string_view id) {

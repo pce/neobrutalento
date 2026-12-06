@@ -7,10 +7,10 @@ varying vec2 varying_texcoord;
 // Standard & Game-Uniforms
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uTransitionProgress = 0.0f;  // 0.0 = start, 1.0 = end
-uniform float uTransitionDuration = 2.0f;   // Duration in seconds
-uniform float uTransitionType = 0.0f;       // 0 = fade, 1 = wipe, 2 = slide, 3 = kaleidoscope
-uniform float uTransitionColor = 0.5f;      // 0.0 = black, 1.0 = white, 0.5 = gray
+uniform float uTransitionProgress = 0.0;  // 0.0 = start, 1.0 = end
+uniform float uTransitionDuration = 2.0;   // Duration in seconds
+uniform float uTransitionType = 0.0;       // 0 = fade, 1 = wipe, 2 = slide, 3 = kaleidoscope
+uniform float uTransitionColor = 0.5;      // 0.0 = black, 1.0 = white, 0.5 = gray
 
 // Transition types
 float transition_fade(float t) {

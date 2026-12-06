@@ -9,9 +9,9 @@ uniform vec2  iResolution;
 uniform float iTime;
 uniform vec2  uCamOffset;
 uniform float uAudioBass;
-uniform float uTriangulateIntensity = 0.0f;  // 0.0 = off, 1.0 = max
-uniform float uTriangulateSpeed = 1.0f;      // Animation speed
-uniform float uTriangulateScale = 1.0f;      // Triangle size
+uniform float uTriangulateIntensity = 0.0;  // 0.0 = off, 1.0 = max
+uniform float uTriangulateSpeed = 1.0;      // Animation speed
+uniform float uTriangulateScale = 1.0;      // Triangle size
 
 // Triangle generation
 float triangle(float t, float scale) {

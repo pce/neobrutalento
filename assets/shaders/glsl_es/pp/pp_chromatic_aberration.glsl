@@ -6,10 +6,10 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uChromaticOffset = 0.003f;    // Red/Blue offset
-uniform float uChromaticIntensity = 1.0f;   // 0.0 = none, 1.0 = max
-uniform float uChromaticPhase = 0.0f;       // Phase offset (animation)
-uniform float uChromaticContrast = 1.0f;    // Contrast
+uniform float uChromaticOffset = 0.003;    // Red/Blue offset
+uniform float uChromaticIntensity = 1.0;   // 0.0 = none, 1.0 = max
+uniform float uChromaticPhase = 0.0;       // Phase offset (animation)
+uniform float uChromaticContrast = 1.0;    // Contrast
 
 void main() {
     vec2 uv = varying_texcoord;

@@ -6,10 +6,10 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uFilmGrainIntensity = 0.1f;   // 0.0 = none, 1.0 = max grain
-uniform float uFilmGrainScale = 1.0f;       // Grain size
-uniform float uFilmGrainType = 0.0f;        // 0 = random, 1 = blue noise, 2 = value noise
-uniform float uFilmGrainContrast = 1.0f;    // Contrast
+uniform float uFilmGrainIntensity = 0.1;   // 0.0 = none, 1.0 = max grain
+uniform float uFilmGrainScale = 1.0;       // Grain size
+uniform float uFilmGrainType = 0.0;        // 0 = random, 1 = blue noise, 2 = value noise
+uniform float uFilmGrainContrast = 1.0;    // Contrast
 
 // Simple pseudo-random
 float hash(vec2 p) {

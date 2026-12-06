@@ -6,12 +6,12 @@ varying vec2 varying_texcoord;
 uniform sampler2D al_tex; // Input texture
 uniform vec2  iResolution;
 uniform float iTime;
-uniform float uDitherThreshold = 0.5f;      // 0.0 = black, 1.0 = white
-uniform float uDitherIntensity = 1.0f;      // 0.0 = none, 1.0 = max dither
-uniform float uDitherScale = 4.0f;          // 4x4, 8x8, 16x16 matrix
-uniform float uDitherPattern = 0.0f;        // 0 = ordered, 1 = random, 2 = blue noise
-uniform float uDitherContrast = 1.0f;       // Contrast enhancement
-uniform float uDitherBrightness = 1.0f;     // Brightness adjustment
+uniform float uDitherThreshold = 0.5;      // 0.0 = black, 1.0 = white
+uniform float uDitherIntensity = 1.0;      // 0.0 = none, 1.0 = max dither
+uniform float uDitherScale = 4.0;          // 4x4, 8x8, 16x16 matrix
+uniform float uDitherPattern = 0.0;        // 0 = ordered, 1 = random, 2 = blue noise
+uniform float uDitherContrast = 1.0;       // Contrast enhancement
+uniform float uDitherBrightness = 1.0;     // Brightness adjustment
 
 // 4x4 Bayer Matrix
 float bayer4x4(vec2 pos) {
