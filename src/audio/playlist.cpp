@@ -87,6 +87,15 @@ void PlaylistEngine::toggle_play() {
     al_set_audio_stream_playing(stream, is_playing);
 }
 
+void PlaylistEngine::toggle_play_pause() {
+    if (!stream) {
+        load_track(current_idx, true);
+        return;
+    }
+    is_playing = !is_playing;
+    al_set_audio_stream_playing(stream, is_playing);
+}
+
 void PlaylistEngine::next() {
     load_track(current_idx + 1, true);
 }

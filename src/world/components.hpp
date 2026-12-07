@@ -91,7 +91,9 @@ struct Lifetime {
     float remaining = 1.0f;
     float total = 1.0f;
     bool shrink_on_expire = true;
+    EaseKind ease = EaseKind::EaseInCubic;
 };
+
 
 struct Breakable {
     int hp = 1;

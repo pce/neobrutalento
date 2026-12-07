@@ -1,4 +1,8 @@
+// @tag: CORE // TEMPLATE
+// @title: tpl::render
+// @desc: Zero-regex, single-pass C++23 std::string_view token template renderer and file I/O helpers.
 #pragma once
+
 #include <string>
 #include <string_view>
 #include <span>
@@ -10,7 +14,7 @@ namespace tpl {
 
 using Token = std::pair<std::string_view, std::string_view>;
 
-// Zero-regex, single-pass C++23 string_view template renderer
+/// Replaces all `{{KEY}}` placeholders in `tmpl` with matching values from `tokens` in a single pass.
 inline std::string render(std::string_view tmpl, std::span<const Token> tokens) {
     std::string out;
     out.reserve(tmpl.size() + 256);
@@ -47,6 +51,7 @@ inline std::string render(std::string_view tmpl, std::span<const Token> tokens) 
     return out;
 }
 
+/// Reads an entire text file into a `std::string` (returns empty string if missing).
 inline std::string load_file(std::string_view path) {
     std::ifstream in{std::string(path)};
     if (!in) return {};
@@ -55,6 +60,7 @@ inline std::string load_file(std::string_view path) {
     return ss.str();
 }
 
+/// Writes `content` verbatim to `path` in binary mode.
 inline bool save_file(std::string_view path, std::string_view content) {
     std::ofstream out{std::string(path), std::ios::binary};
     if (!out) return false;

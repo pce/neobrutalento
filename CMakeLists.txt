@@ -271,3 +271,6 @@ add_custom_command(
 )
 
 add_custom_target(web_index DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/dist_web/index.html")
+
+# Docs target (generate API docs from src/**/*.hpp)
+add_custom_target(docs DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/dist_web/docs/index.html")
