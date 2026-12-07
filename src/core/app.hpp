@@ -1,8 +1,15 @@
+// @tag: CORE // APP LOOP
+// @title: run_game_app & EngineContext
+// @desc: Unified desktop, mobile, TV & WebAssembly application lifecycle, fixed-timestep loop, and 4-pass render pipeline.
 #pragma once
+
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_primitives.h>
 #include <allegro5/allegro_font.h>
+#if __has_include(<allegro5/allegro_ttf.h>)
 #include <allegro5/allegro_ttf.h>
+#define HAS_ALLEGRO_TTF 1
+#endif
 #include <allegro5/allegro_image.h>
 #include <entt/entt.hpp>
 #include <functional>
@@ -12,11 +19,14 @@
 #include <emscripten.h>
 #endif
 
+#include "core/platform.hpp"
 #include "core/assets.hpp"
 #include "core/settings.hpp"
 #include "core/input.hpp"
 #include "render/pipeline.hpp"
+#include "render/shader_loader.hpp"
 #include "render/fx_presets.hpp"
+#include "render/fx_director.hpp"
 #include "audio/playlist.hpp"
 #include "audio/collections.hpp"
 #include "audio/layers.hpp"
@@ -28,15 +38,18 @@
 #include "ui/panels/audio.hpp"
 #include "ui/panels/shaders.hpp"
 
+/// Central engine state passed to game `on_init`, `on_update`, `on_draw_world`, and `on_draw_ui` hooks.
 struct EngineContext {
     ALLEGRO_DISPLAY* display = nullptr;
     ALLEGRO_EVENT_QUEUE* queue = nullptr;
     ALLEGRO_TIMER* timer = nullptr;
 
+    PlatformCaps platform;
     GameSettings settings;
     AssetManager assets;
-    InputState input;
+    input::State input;
     RenderPipeline pipeline;
+    FxDirector fx;
 
     PlaylistEngine audio;
     AudioCollectionBank audio_collections;
@@ -58,6 +71,7 @@ struct EngineContext {
     bool running = true;
 };
 
+/// Lifecycle callbacks supplied by each game or prototype executable.
 struct GameHooks {
     std::function<void(EngineContext&)> on_init;
     std::function<void(EngineContext&, float dt)> on_update;
@@ -65,6 +79,7 @@ struct GameHooks {
     std::function<void(EngineContext&)> on_draw_ui;
 };
 
+/// Boots Allegro 5, probes platform capabilities, initializes audio/shaders/UI, and runs the fixed-timestep loop.
 inline void run_game_app(GameHooks hooks) {
     al_init();
     al_init_primitives_addon();
@@ -73,33 +88,28 @@ inline void run_game_app(GameHooks hooks) {
     al_init_ttf_addon();
 #endif
     al_init_image_addon();
-    al_install_keyboard();
-    al_install_mouse();
-    al_install_joystick();
-    al_install_touch_input();
 
     EngineContext ctx;
+    ctx.platform = PlatformCaps::detect_and_install();
     ctx.settings.load();
     ctx.assets.init();
 
-    al_set_new_display_flags(ALLEGRO_OPENGL | ALLEGRO_RESIZABLE |
-                             (ctx.settings.fullscreen ? ALLEGRO_FULLSCREEN_WINDOW : 0));
+    int disp_flags = ALLEGRO_OPENGL;
+    if (!ctx.platform.is_fullscreen_only) disp_flags |= ALLEGRO_RESIZABLE;
+    if (ctx.platform.is_fullscreen_only || ctx.settings.fullscreen) disp_flags |= ALLEGRO_FULLSCREEN_WINDOW;
+
+    al_set_new_display_flags(disp_flags);
     ctx.display = al_create_display(ctx.settings.width, ctx.settings.height);
     ctx.queue   = al_create_event_queue();
     ctx.timer   = al_create_timer(ctx.fixed_dt);
 
     al_register_event_source(ctx.queue, al_get_display_event_source(ctx.display));
     al_register_event_source(ctx.queue, al_get_timer_event_source(ctx.timer));
-    al_register_event_source(ctx.queue, al_get_keyboard_event_source());
-    al_register_event_source(ctx.queue, al_get_mouse_event_source());
-    al_register_event_source(ctx.queue, al_get_joystick_event_source());
-    if (al_is_touch_input_installed()) {
-        al_register_event_source(ctx.queue, al_get_touch_input_event_source());
-    }
+    ctx.platform.register_event_sources(ctx.queue);
 
-    ctx.cam.view_w = static_cast<float>(ctx.settings.width);
-    ctx.cam.view_h = static_cast<float>(ctx.settings.height);
-    ctx.pipeline.init(ctx.settings.width, ctx.settings.height);
+    ctx.cam.view_w = static_cast<float>(al_get_display_width(ctx.display));
+    ctx.cam.view_h = static_cast<float>(al_get_display_height(ctx.display));
+    ctx.pipeline.init(static_cast<int>(ctx.cam.view_w), static_cast<int>(ctx.cam.view_h));
 
     // Audio & Collections Initialization
     ctx.audio.master_gain = ctx.settings.master_volume;
@@ -115,14 +125,10 @@ inline void run_game_app(GameHooks hooks) {
     ctx.ui.font = ctx.ui.theme.font(FontRole::Body);
     if (!ctx.ui.font) ctx.ui.font = al_create_builtin_font();
 
-    // Load 3D Background + Post-FX Shaders
-    ALLEGRO_SHADER* bg_shader = ctx.assets.get_shader("shaders/bg.glsl");
-    if (auto* pp_fx = ctx.assets.get_shader("shaders/pp_fx.glsl")) {
-        ctx.pipeline.add_pass("pp_fx", pp_fx, {
-            {"uGlitch", 0.0f}, {"uDitherMix", 0.25f}, {"uContrast", 1.15f}
-        });
-    }
+    // Load Background + Post-FX Shaders via Backend-Aware ShaderLoader
+    ALLEGRO_SHADER* bg_shader = ShaderLoader::load(ctx.assets, ShaderDomain::Bg, "bg_raymarch.glsl");
     render_fx::register_phase7_passes(ctx.pipeline, ctx.assets);
+    ctx.fx.apply_profile(ctx.pipeline, FxProfile::BrutalistPrint);
     ctx.settings.apply_quality_preset(ctx.pipeline);
 
     if (hooks.on_init) hooks.on_init(ctx);
@@ -145,31 +151,24 @@ inline void run_game_app(GameHooks hooks) {
             } else if (ev.type == ALLEGRO_EVENT_TIMER) {
                 redraw = true;
                 ctx.total_time += ctx.fixed_dt;
-                ctx.input.update(ctx.settings.keymap);
+                ctx.input.evaluate(ctx.settings.keymap, ctx.fixed_dt);
                 ctx.audio.update(ctx.fixed_dt);
                 ctx.audio_layers.update(ctx.fixed_dt);
                 ctx.parallax.update(ctx.fixed_dt);
                 ctx.cam.update(ctx.fixed_dt);
 
-                // Decay glitch & update screen transitions
-                if (!ctx.pipeline.post_passes.empty()) {
-                    float& glitch = ctx.pipeline.post_passes[0].params[0].value;
-                    glitch = std::max(0.0f, glitch - ctx.fixed_dt * 2.5f);
-                }
+                // Automatic FxDirector envelopes (impact, speed blur, audio RGB shift)
+                ctx.fx.update(ctx.pipeline, ctx.audio.smooth_bass, ctx.fixed_dt);
+
+                // Screen transition wipe update
                 ctx.shader_panel.transition.update(ctx.fixed_dt);
                 if (ctx.shader_panel.transition.active) {
-                    if (auto* tri = render_fx::find_pass(ctx.pipeline, "pp_triangulate")) {
-                        tri->params[1].value = ctx.shader_panel.transition.progress;
-                    }
+                    render_fx::set_param(ctx.pipeline, "pp_triangulate", "uFadeProgress", ctx.shader_panel.transition.progress);
                 }
 
                 if (hooks.on_update) hooks.on_update(ctx, ctx.fixed_dt);
             } else {
-                ctx.input.process_event(ev, ctx.settings.keymap);
-                ctx.ui.mouse_x = ctx.input.pointer_x;
-                ctx.ui.mouse_y = ctx.input.pointer_y;
-                ctx.ui.mouse_down = ctx.input.pointer_down;
-                ctx.ui.mouse_clicked = ctx.input.pointer_clicked;
+                ctx.input.process_event(ev, ctx.cam.view_w, ctx.cam.view_h);
             }
         }
 
@@ -200,10 +199,25 @@ inline void run_game_app(GameHooks hooks) {
                     Camera::reset_screen_space();
                 },
                 [&]() {
+                    ctx.ui.begin_frame(ctx.input, ctx.fixed_dt);
+                    ui::draw_touch_overlay(ctx.ui, ctx.input, ctx.cam.view_w, ctx.cam.view_h);
+
                     if (hooks.on_draw_ui) hooks.on_draw_ui(ctx);
-                    ui_panels::draw_settings_panel(ctx.ui, ctx.settings_panel, ctx.settings, ctx.input, ctx.display, ctx.pipeline, ctx.audio, ctx.assets);
-                    ui_panels::draw_audio_panel(ctx.ui, ctx.audio_panel, ctx.audio, ctx.audio_collections, ctx.audio_layers, ctx.assets, ctx.display);
-                    ui_panels::draw_shader_panel(ctx.ui, ctx.shader_panel, ctx.pipeline, ctx.display);
+
+                    ui_panels::draw_settings_panel(
+                        ctx.ui, ctx.settings_panel, ctx.settings,
+                        ctx.input, ctx.platform, ctx.assets,
+                        ctx.display, ctx.pipeline, ctx.audio
+                    );
+                    ui_panels::draw_audio_panel(
+                        ctx.ui, ctx.audio_panel, ctx.audio,
+                        ctx.audio_collections, ctx.audio_layers,
+                        ctx.assets, ctx.display
+                    );
+                    ui_panels::draw_shader_panel(
+                        ctx.ui, ctx.shader_panel, ctx.pipeline,
+                        ctx.fx, ctx.display
+                    );
                 }
             );
         }
