@@ -126,7 +126,7 @@ int main() {
         },
 
         .on_update = [&](EngineContext& ctx, float dt) {
-            // 1. Camera Navigation: Auto-Cruise Lissajous Curve OR Manual 360° Flight
+            // 1. Camera Navigation: Auto-Cruise Lissajous Curve OR Manual 360 Flight
             if (demo.auto_cruise) {
                 demo.cruise_time += dt;
                 float tx = demo.cruise_time * demo.cruise_speed;

@@ -1,5 +1,8 @@
 
 build/**
+dist_web/ 
+dist_games/ 
+build_*/**
 
 
 

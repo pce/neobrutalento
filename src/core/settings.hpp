@@ -1,119 +1,76 @@
 #pragma once
 #include <allegro5/allegro.h>
-#include <cstdint>
-#include <filesystem>
+#include <string>
+#include <string_view>
+#include <cstdio>
+#include <cstdlib>
+#include <algorithm>
 #include "core/input.hpp"
-#include "render/pipeline.hpp"
 #include "core/str_fmt.hpp"
+#include "render/pipeline.hpp"
 
 enum class QualityPreset : uint8_t {
-    Low = 0,    // Half-res background shader, post-FX off (ideal for Raspberry Pi / WebGL mobile)
-    Medium = 1, // Native res, basic post-FX
-    High = 2    // Full res + full raymarch steps + multi-pass post-FX
+    Low = 0,    // 50% internal FBO scale, skip expensive post-FX
+    Medium = 1, // 75% internal FBO scale
+    High = 2    // 100% full resolution + full post-FX stack
 };
 
 struct GameSettings {
-    // Display
     int width = 1280;
     int height = 720;
     bool fullscreen = false;
-    bool vsync = true;
-
-    // Graphics Quality
     QualityPreset quality = QualityPreset::High;
-    float shader_resolution_scale = 1.0f; // 0.5f on Low, 1.0f on High
-
-    // Audio
     float master_volume = 0.85f;
-    float sfx_volume = 1.0f;
-    bool audio_reactive_fx = true;
+    input::Map keymap = input::Map::make_default();
 
-    // Input Remapping
-    KeyMapTable keymap = InputState::default_bindings();
-
-    void apply_quality_preset(RenderPipeline& pipeline) {
-        switch (quality) {
-            case QualityPreset::Low:
-                shader_resolution_scale = 0.5f;
-                for (auto& p : pipeline.post_passes) p.enabled = false;
-                break;
-            case QualityPreset::Medium:
-                shader_resolution_scale = 0.75f;
-                for (size_t i = 0; i < pipeline.post_passes.size(); ++i)
-                    pipeline.post_passes[i].enabled = (i == 0);
-                break;
-            case QualityPreset::High:
-                shader_resolution_scale = 1.0f;
-                for (auto& p : pipeline.post_passes) p.enabled = true;
-                break;
-        }
-    }
-
-    void apply_display(ALLEGRO_DISPLAY* display, RenderPipeline& pipeline) const {
-        if (!display) return;
-        al_set_display_flag(display, ALLEGRO_FULLSCREEN_WINDOW, fullscreen);
-        if (!fullscreen) {
-            al_resize_display(display, width, height);
-        }
-        al_acknowledge_resize(display);
-        pipeline.resize(al_get_display_width(display), al_get_display_height(display));
-    }
-
-    // Save/Load using Allegro's native cross-platform config serializer
-    static std::filesystem::path config_file_path() {
-        ALLEGRO_PATH* p = al_get_standard_path(ALLEGRO_USER_SETTINGS_PATH);
-        std::filesystem::path dir(al_path_cstr(p, ALLEGRO_NATIVE_PATH_SEP));
-        al_destroy_path(p);
-        std::filesystem::create_directories(dir);
-        return dir / "settings.cfg";
-    }
-
-    void save() const {
-        ALLEGRO_CONFIG* cfg = al_create_config();
-        al_set_config_value(cfg, "display", "width", std::to_string(width).c_str());
-        al_set_config_value(cfg, "display", "height", std::to_string(height).c_str());
-        al_set_config_value(cfg, "display", "fullscreen", fullscreen ? "1" : "0");
-        al_set_config_value(cfg, "gfx", "quality", std::to_string(int(quality)).c_str());
-        al_set_config_value(cfg, "audio", "master_volume", std::to_string(master_volume).c_str());
-
-        for (size_t i = 0; i < keymap.size(); ++i) {
-            std::string sec = str_fmt("input_{}", i);
-            al_set_config_value(cfg, sec.c_str(), "key1", std::to_string(keymap[i].primary_key).c_str());
-            al_set_config_value(cfg, sec.c_str(), "key2", std::to_string(keymap[i].secondary_key).c_str());
-            al_set_config_value(cfg, sec.c_str(), "pad",  std::to_string(keymap[i].gamepad_button).c_str());
-        }
-
-        al_save_config_file(config_file_path().string().c_str(), cfg);
-        al_destroy_config(cfg);
-    }
-
-    void load() {
-        ALLEGRO_CONFIG* cfg = al_load_config_file(config_file_path().string().c_str());
+    void load(std::string_view path = "settings.ini") {
+        ALLEGRO_CONFIG* cfg = al_load_config_file(std::string(path).c_str());
         if (!cfg) return;
 
-        auto get_int = [&](const char* s, const char* k, int def) {
-            const char* v = al_get_config_value(cfg, s, k);
-            return v ? std::stoi(v) : def;
-        };
-        auto get_float = [&](const char* s, const char* k, float def) {
-            const char* v = al_get_config_value(cfg, s, k);
-            return v ? std::stof(v) : def;
-        };
+        if (const char* v = al_get_config_value(cfg, "video", "width"))      width = std::max(640, std::atoi(v));
+        if (const char* v = al_get_config_value(cfg, "video", "height"))     height = std::max(360, std::atoi(v));
+        if (const char* v = al_get_config_value(cfg, "video", "fullscreen")) fullscreen = (std::atoi(v) != 0);
+        if (const char* v = al_get_config_value(cfg, "video", "quality"))    quality = static_cast<QualityPreset>(std::clamp(std::atoi(v), 0, 2));
+        if (const char* v = al_get_config_value(cfg, "audio", "volume"))     master_volume = std::clamp(static_cast<float>(std::atof(v)), 0.0f, 1.0f);
 
-        width         = get_int("display", "width", width);
-        height        = get_int("display", "height", height);
-        fullscreen    = get_int("display", "fullscreen", fullscreen ? 1 : 0) != 0;
-        quality       = static_cast<QualityPreset>(get_int("gfx", "quality", int(quality)));
-        master_volume = get_float("audio", "master_volume", master_volume);
-
-        for (size_t i = 0; i < keymap.size(); ++i) {
-            std::string sec = str_fmt("input_{}", i);
-            keymap[i].primary_key    = get_int(sec.c_str(), "key1", keymap[i].primary_key);
-            keymap[i].secondary_key  = get_int(sec.c_str(), "key2", keymap[i].secondary_key);
-            keymap[i].gamepad_button = get_int(sec.c_str(), "pad",  keymap[i].gamepad_button);
+        for (size_t i = 0; i < static_cast<size_t>(input::Action::COUNT); ++i) {
+            std::string key_name = str_fmt("action_%zu", i);
+            if (const char* v = al_get_config_value(cfg, "input", key_name.c_str())) {
+                int code = std::atoi(v);
+                if (code > 0 && code < ALLEGRO_KEY_MAX) {
+                    keymap.rebind_key(static_cast<input::Action>(i), code);
+                }
+            }
         }
-
         al_destroy_config(cfg);
     }
-};
 
+    void save(std::string_view path = "settings.ini") const {
+        ALLEGRO_CONFIG* cfg = al_create_config();
+        if (!cfg) return;
+
+        al_set_config_value(cfg, "video", "width",      str_fmt("%d", width).c_str());
+        al_set_config_value(cfg, "video", "height",     str_fmt("%d", height).c_str());
+        al_set_config_value(cfg, "video", "fullscreen", fullscreen ? "1" : "0");
+        al_set_config_value(cfg, "video", "quality",    str_fmt("%d", static_cast<int>(quality)).c_str());
+        al_set_config_value(cfg, "audio", "volume",     str_fmt("%.3f", master_volume).c_str());
+
+        for (size_t i = 0; i < static_cast<size_t>(input::Action::COUNT); ++i) {
+            int code = keymap.primary_key(static_cast<input::Action>(i));
+            al_set_config_value(cfg, "input", str_fmt("action_%zu", i).c_str(), str_fmt("%d", code).c_str());
+        }
+
+        al_save_config_file(std::string(path).c_str(), cfg);
+        al_destroy_config(cfg);
+    }
+
+    void apply_quality_preset(RenderPipeline& pipeline) const {
+        float scale = (quality == QualityPreset::Low) ? 0.5f : ((quality == QualityPreset::Medium) ? 0.75f : 1.0f);
+        pipeline.set_render_scale(scale);
+        for (auto& pass : pipeline.post_passes) {
+            if (pass.id == "depth_of_field" || pass.id == "motion_blur") {
+                pass.enabled = (quality == QualityPreset::High);
+            }
+        }
+    }
+};

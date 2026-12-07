@@ -1,14 +1,15 @@
+// @tag: UI PANEL // SETTINGS
+// @title: ui_panels::draw_settings_panel
+// @desc: Collapsible runtime settings, polarity theme switcher, font pack & InputMap remapper.
 #pragma once
+
 #include <allegro5/allegro.h>
-#include <allegro5/allegro_primitives.h>
-#include <allegro5/allegro_font.h>
 #include <string>
 #include <string_view>
-#include <algorithm>
-#include <cmath>
 
-#include "ui/theme.hpp"
 #include "ui/ui.hpp"
+#include "ui/elements/button.hpp"
+#include "ui/elements/slider.hpp"
 #include "core/settings.hpp"
 #include "core/input.hpp"
 #include "core/platform.hpp"
@@ -17,31 +18,32 @@
 #include "render/pipeline.hpp"
 #include "audio/playlist.hpp"
 
+/// Persistent UI state for the top-right Settings & Input remapping panel.
 struct SettingsPanelState {
     bool open = false;
     bool dark_theme = false;
     FontPack font_pack = FontPack::BrutalistPixel;
-    GameAction action_to_rebind = GameAction::COUNT;
+    input::Action action_to_rebind = input::Action::COUNT;
 
-    static constexpr const char* action_label(GameAction a) {
+    static constexpr const char* action_label(input::Action a) {
         switch (a) {
-            case GameAction::MoveLeft:        return "LEFT";
-            case GameAction::MoveRight:       return "RIGHT";
-            case GameAction::MoveUp:          return "UP";
-            case GameAction::MoveDown:        return "DOWN";
-            case GameAction::Jump:            return "JUMP";
-            case GameAction::ActionPrimary:   return "ACT 1";
-            case GameAction::ActionSecondary: return "ACT 2";
-            case GameAction::Pause:           return "PAUSE";
-            default:                          return "";
+            case input::Action::MoveLeft:        return "LEFT";
+            case input::Action::MoveRight:       return "RIGHT";
+            case input::Action::MoveUp:          return "UP";
+            case input::Action::MoveDown:        return "DOWN";
+            case input::Action::Jump:            return "JUMP";
+            case input::Action::ActionPrimary:   return "ACT 1";
+            case input::Action::ActionSecondary: return "ACT 2";
+            case input::Action::Pause:           return "PAUSE";
+            default:                             return "";
         }
     }
 
-    static constexpr const char* device_label(InputDevice d) {
+    static constexpr const char* device_label(input::Device d) {
         switch (d) {
-            case InputDevice::KeyboardMouse: return "AUTO (KBD/MOUSE)";
-            case InputDevice::Gamepad:       return "AUTO (GAMEPAD)";
-            case InputDevice::PenTouch:      return "AUTO (TOUCH/PEN)";
+            case input::Device::KeyboardMouse: return "AUTO (KBD/MOUSE)";
+            case input::Device::Gamepad:       return "AUTO (GAMEPAD)";
+            case input::Device::PenTouch:      return "AUTO (TOUCH/PEN)";
         }
         return "AUTO";
     }
@@ -67,54 +69,20 @@ struct SettingsPanelState {
 
 namespace ui_panels {
 
-// Brutalist monochrome slider widget using NeoTheme constants
-inline bool themed_slider(UiContext& ui, std::string_view label, float& value, float min_v, float max_v) {
+/// Draws the collapsible top-right Settings, Typography & Key-Remapping panel.
+/// Binds directly to `settings.keymap` (`input::Map`) and adapts rows to `PlatformCaps`.
+inline void draw_settings_panel(ui::State& ui, SettingsPanelState& state,
+                                GameSettings& settings, input::State& input,
+                                const PlatformCaps& platform, AssetManager& assets,
+                                ALLEGRO_DISPLAY* display, RenderPipeline& pipeline,
+                                PlaylistEngine& audio) {
     const auto& t = ui.theme;
-    Rect r = ui.next_slot(t.slider_height + 16.0f);
-
-    if (ALLEGRO_FONT* f = t.font(FontRole::Mono)) {
-        std::string txt = str_fmt("%.*s: %.2f", static_cast<int>(label.size()), label.data(), value);
-        al_draw_text(f, t.ink, r.x, r.y, 0, txt.c_str());
-    }
-
-    Rect track = { r.x, r.y + 15.0f, r.w, t.slider_height };
-    al_draw_filled_rectangle(track.x + t.shadow_offset, track.y + t.shadow_offset,
-                             track.x + track.w + t.shadow_offset, track.y + track.h + t.shadow_offset, t.ink);
-    al_draw_filled_rectangle(track.x, track.y, track.x + track.w, track.y + track.h, t.bg);
-
-    float norm = std::clamp((value - min_v) / std::max(0.0001f, max_v - min_v), 0.0f, 1.0f);
-    float fill_w = norm * track.w;
-    if (fill_w > 0.0f) {
-        al_draw_filled_rectangle(track.x, track.y, track.x + fill_w, track.y + track.h, t.ink);
-    }
-    al_draw_rectangle(track.x, track.y, track.x + track.w, track.y + track.h, t.ink, t.border_width);
-
-    bool hovered = (ui.mouse_x >= track.x && ui.mouse_x <= track.x + track.w &&
-                    ui.mouse_y >= track.y - 4.0f && ui.mouse_y <= track.y + track.h + 4.0f);
-    if (hovered && ui.mouse_down) {
-        float new_norm = std::clamp((ui.mouse_x - track.x) / track.w, 0.0f, 1.0f);
-        value = min_v + new_norm * (max_v - min_v);
-        return true;
-    }
-    return false;
-}
-
-// Collapsible Settings, Typography & InputMap Remapping Panel (docked top-right)
-inline void draw_settings_panel(UiContext& ui, SettingsPanelState& state,
-                                GameSettings& settings, InputState& input,
-                                InputMap& input_map, const PlatformCaps& platform,
-                                AssetManager& assets, ALLEGRO_DISPLAY* display,
-                                RenderPipeline& pipeline, PlaylistEngine& audio) {
-    const auto& t = ui.theme;
-    const float panel_w = 320.0f;
+    const float panel_w  = 320.0f;
     const float screen_w = static_cast<float>(al_get_display_width(display));
 
-    // Complete pending key capture via InputMap::rebind_key
-    if (state.action_to_rebind != GameAction::COUNT && input.last_captured_key != 0) {
-        int captured = input.last_captured_key;
-        input_map.rebind_key(state.action_to_rebind, captured);
-        settings.keymap.bindings[static_cast<size_t>(state.action_to_rebind)] = captured;
-        state.action_to_rebind = GameAction::COUNT;
+    if (state.action_to_rebind != input::Action::COUNT && input.last_captured_key != 0) {
+        settings.keymap.rebind_key(state.action_to_rebind, input.last_captured_key);
+        state.action_to_rebind = input::Action::COUNT;
         settings.save();
     }
 
@@ -128,40 +96,32 @@ inline void draw_settings_panel(UiContext& ui, SettingsPanelState& state,
                            + t.padding * 2.0f;
 
     float panel_h = state.open ? expanded_h : (t.panel_header_height + t.padding * 2.0f);
-    float x = screen_w - panel_w - 16.0f;
-    float y = 16.0f;
+    ui::begin_box(ui, ui::LayoutDir::VBox, { screen_w - panel_w - 16.0f, 16.0f, panel_w, panel_h });
 
-    ui.begin_box(LayoutDir::VBox, { x, y, panel_w, panel_h });
-
-    // 1. Collapsible Header
-    if (ui.button(state.open ? "[-] SETTINGS & INPUT" : "[+] SETTINGS & INPUT", t.panel_header_height, FontRole::Title)) {
+    if (ui::button(ui, state.open ? "[-] SETTINGS & INPUT" : "[+] SETTINGS & INPUT", t.panel_header_height, FontRole::Title)) {
         state.open = !state.open;
         if (!state.open) {
-            state.action_to_rebind = GameAction::COUNT;
+            state.action_to_rebind = input::Action::COUNT;
             input.waiting_for_rebind = false;
         }
     }
 
     if (state.open) {
-        // 2. Display Mode (hidden automatically on fullscreen-only platforms like iOS/tvOS)
         if (!platform.is_fullscreen_only) {
-            if (ui.button(settings.fullscreen ? "DISPLAY: FULLSCREEN" : "DISPLAY: WINDOWED", t.button_height)) {
+            if (ui::button(ui, settings.fullscreen ? "DISPLAY: FULLSCREEN" : "DISPLAY: WINDOWED", t.button_height)) {
                 settings.fullscreen = !settings.fullscreen;
                 al_set_display_flag(display, ALLEGRO_FULLSCREEN_WINDOW, settings.fullscreen);
                 settings.save();
             }
         }
 
-        // 3. Graphics Quality Preset
-        if (ui.button(SettingsPanelState::quality_label(settings.quality), t.button_height)) {
-            int next_q = (static_cast<int>(settings.quality) + 1) % 3;
-            settings.quality = static_cast<QualityPreset>(next_q);
+        if (ui::button(ui, SettingsPanelState::quality_label(settings.quality), t.button_height)) {
+            settings.quality = static_cast<QualityPreset>((static_cast<int>(settings.quality) + 1) % 3);
             settings.apply_quality_preset(pipeline);
             settings.save();
         }
 
-        // 4. Theme Polarity Swap (Paper vs. Dark Ink)
-        if (ui.button(state.dark_theme ? "THEME: DARK INK" : "THEME: PAPER WHITE", t.button_height)) {
+        if (ui::button(ui, state.dark_theme ? "THEME: DARK INK" : "THEME: PAPER WHITE", t.button_height)) {
             state.dark_theme = !state.dark_theme;
             if (state.dark_theme) {
                 ui.theme.bg     = al_map_rgb(17, 17, 17);
@@ -174,43 +134,38 @@ inline void draw_settings_panel(UiContext& ui, SettingsPanelState& state,
             }
         }
 
-        // 5. Live Font Pack Switcher
-        if (ui.button(SettingsPanelState::font_pack_label(state.font_pack), t.button_height)) {
-            int next_fp = (static_cast<int>(state.font_pack) + 1) % 3;
-            state.font_pack = static_cast<FontPack>(next_fp);
+        if (ui::button(ui, SettingsPanelState::font_pack_label(state.font_pack), t.button_height)) {
+            state.font_pack = static_cast<FontPack>((static_cast<int>(state.font_pack) + 1) % 3);
             ui.theme.load_font_pack(assets, state.font_pack);
             ui.font = ui.theme.font(FontRole::Body);
         }
 
-        // 6. Master Volume Slider
-        if (themed_slider(ui, "VOLUME", settings.master_volume, 0.0f, 1.0f)) {
+        if (ui::slider(ui, "VOLUME", settings.master_volume, 0.0f, 1.0f)) {
             audio.set_volume(settings.master_volume);
         }
 
-        // 7. Active Input Device Auto-Select / Lock
         std::string dev_btn = str_fmt("IN: %s",
             input.auto_switch ? SettingsPanelState::device_label(input.active_device) : "LOCKED DEVICE");
-        if (ui.button(dev_btn, t.button_height, FontRole::Mono)) {
+        if (ui::button(ui, dev_btn, t.button_height, FontRole::Mono)) {
             input.auto_switch = !input.auto_switch;
         }
 
-        // 8. Live Key-Remapping Rows via InputMap::primary_key & InputMap::rebind_key
         if (platform.has_keyboard) {
-            constexpr GameAction remappable[] = {
-                GameAction::MoveLeft, GameAction::MoveRight,
-                GameAction::Jump, GameAction::ActionPrimary,
-                GameAction::ActionSecondary, GameAction::Pause
+            constexpr input::Action remappable[] = {
+                input::Action::MoveLeft, input::Action::MoveRight,
+                input::Action::Jump, input::Action::ActionPrimary,
+                input::Action::ActionSecondary, input::Action::Pause
             };
 
-            for (GameAction act : remappable) {
+            for (input::Action act : remappable) {
                 bool is_waiting = (state.action_to_rebind == act);
-                int keycode = input_map.primary_key(act);
+                int keycode = settings.keymap.primary_key(act);
                 const char* key_str = (keycode > 0) ? al_keycode_to_name(keycode) : "UNBOUND";
                 std::string label = is_waiting
                     ? str_fmt("%s: [PRESS KEY...]", SettingsPanelState::action_label(act))
                     : str_fmt("%s: [%s]", SettingsPanelState::action_label(act), key_str);
 
-                if (ui.button(label, t.input_height, FontRole::Mono)) {
+                if (ui::button(ui, label, t.input_height, FontRole::Mono)) {
                     state.action_to_rebind = act;
                     input.waiting_for_rebind = true;
                 }
@@ -218,7 +173,7 @@ inline void draw_settings_panel(UiContext& ui, SettingsPanelState& state,
         }
     }
 
-    ui.end_box();
+    ui::end_box(ui);
 }
 
 } // namespace ui_panels

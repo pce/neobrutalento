@@ -1,19 +1,22 @@
 #pragma once
 #include <allegro5/allegro.h>
 #include <array>
+#include <bitset>
 #include <vector>
 #include <cstdint>
 #include <cmath>
 #include <algorithm>
 #include "core/platform.hpp"
 
-enum class InputDevice : uint8_t {
+namespace input {
+
+enum class Device : uint8_t {
     KeyboardMouse = 0,
     Gamepad,
     PenTouch
 };
 
-enum class GameAction : uint8_t {
+enum class Action : uint8_t {
     MoveLeft = 0,
     MoveRight,
     MoveUp,
@@ -25,7 +28,7 @@ enum class GameAction : uint8_t {
     COUNT
 };
 
-enum class BindingSource : uint8_t {
+enum class Source : uint8_t {
     Key,
     MouseButton,
     JoyButton,
@@ -33,81 +36,84 @@ enum class BindingSource : uint8_t {
     JoyAxisPos
 };
 
-struct InputBinding {
-    GameAction action;
-    BindingSource source;
-    int code = 0;       // ALLEGRO_KEY_*, mouse button (1..3), joy button, or joy axis index
-    int stick = 0;      // For JoyAxis*
+struct Binding {
+    Action action;
+    Source source;
+    int16_t code = 0;       // ALLEGRO_KEY_*, mouse button (1..3), joy button, or joy axis
+    uint8_t stick = 0;      // Joy stick index
     float deadzone = 0.25f;
 };
 
-struct InputMap {
-    std::vector<InputBinding> bindings;
+struct Map {
+    std::vector<Binding> bindings;
 
-    void bind(GameAction action, BindingSource src, int code, int stick = 0) {
-        bindings.push_back({ action, src, code, stick, 0.25f });
+    void bind(Action action, Source src, int code, int stick = 0, float deadzone = 0.25f) {
+        bindings.push_back({ action, src, static_cast<int16_t>(code), static_cast<uint8_t>(stick), deadzone });
     }
 
-    void clear_action(GameAction action) {
-        std::erase_if(bindings, [&](const InputBinding& b) { return b.action == action; });
+    void clear_action(Action action) {
+        std::erase_if(bindings, [&](const Binding& b) { return b.action == action; });
     }
 
-    // Rebind the primary key for an action (used by Settings Panel key-remapper)
-    void rebind_key(GameAction action, int allegro_keycode) {
+    void rebind_key(Action action, int allegro_keycode) {
         for (auto& b : bindings) {
-            if (b.action == action && b.source == BindingSource::Key) {
-                b.code = allegro_keycode;
+            if (b.action == action && b.source == Source::Key) {
+                b.code = static_cast<int16_t>(allegro_keycode);
                 return;
             }
         }
-        bind(action, BindingSource::Key, allegro_keycode);
+        bind(action, Source::Key, allegro_keycode);
     }
 
-    int primary_key(GameAction action) const {
+    int primary_key(Action action) const {
         for (const auto& b : bindings) {
-            if (b.action == action && b.source == BindingSource::Key) return b.code;
+            if (b.action == action && b.source == Source::Key) return b.code;
         }
         return 0;
     }
 
-    static InputMap make_default() {
-        InputMap m;
-        // Keyboard (WASD + Arrows + J/K/Space/Esc)
-        m.bind(GameAction::MoveLeft,        BindingSource::Key, ALLEGRO_KEY_A);
-        m.bind(GameAction::MoveLeft,        BindingSource::Key, ALLEGRO_KEY_LEFT);
-        m.bind(GameAction::MoveRight,       BindingSource::Key, ALLEGRO_KEY_D);
-        m.bind(GameAction::MoveRight,       BindingSource::Key, ALLEGRO_KEY_RIGHT);
-        m.bind(GameAction::MoveUp,          BindingSource::Key, ALLEGRO_KEY_W);
-        m.bind(GameAction::MoveUp,          BindingSource::Key, ALLEGRO_KEY_UP);
-        m.bind(GameAction::MoveDown,        BindingSource::Key, ALLEGRO_KEY_S);
-        m.bind(GameAction::MoveDown,        BindingSource::Key, ALLEGRO_KEY_DOWN);
-        m.bind(GameAction::Jump,            BindingSource::Key, ALLEGRO_KEY_SPACE);
-        m.bind(GameAction::ActionPrimary,   BindingSource::Key, ALLEGRO_KEY_J);
-        m.bind(GameAction::ActionPrimary,   BindingSource::Key, ALLEGRO_KEY_ENTER);
-        m.bind(GameAction::ActionSecondary, BindingSource::Key, ALLEGRO_KEY_K);
-        m.bind(GameAction::ActionSecondary, BindingSource::Key, ALLEGRO_KEY_RSHIFT);
-        m.bind(GameAction::Pause,           BindingSource::Key, ALLEGRO_KEY_ESCAPE);
+    static Map make_default() {
+        Map m;
+        m.bindings.reserve(24);
+        // Keyboard
+        m.bind(Action::MoveLeft,        Source::Key, ALLEGRO_KEY_A);
+        m.bind(Action::MoveLeft,        Source::Key, ALLEGRO_KEY_LEFT);
+        m.bind(Action::MoveRight,       Source::Key, ALLEGRO_KEY_D);
+        m.bind(Action::MoveRight,       Source::Key, ALLEGRO_KEY_RIGHT);
+        m.bind(Action::MoveUp,          Source::Key, ALLEGRO_KEY_W);
+        m.bind(Action::MoveUp,          Source::Key, ALLEGRO_KEY_UP);
+        m.bind(Action::MoveDown,        Source::Key, ALLEGRO_KEY_S);
+        m.bind(Action::MoveDown,        Source::Key, ALLEGRO_KEY_DOWN);
+        m.bind(Action::Jump,            Source::Key, ALLEGRO_KEY_SPACE);
+        m.bind(Action::ActionPrimary,   Source::Key, ALLEGRO_KEY_J);
+        m.bind(Action::ActionPrimary,   Source::Key, ALLEGRO_KEY_ENTER);
+        m.bind(Action::ActionSecondary, Source::Key, ALLEGRO_KEY_K);
+        m.bind(Action::ActionSecondary, Source::Key, ALLEGRO_KEY_RSHIFT);
+        m.bind(Action::Pause,           Source::Key, ALLEGRO_KEY_ESCAPE);
 
-        // Standard Gamepad & Apple Siri Remote / MFi Controller
-        m.bind(GameAction::MoveLeft,        BindingSource::JoyAxisNeg, 0, 0);
-        m.bind(GameAction::MoveRight,       BindingSource::JoyAxisPos, 0, 0);
-        m.bind(GameAction::MoveUp,          BindingSource::JoyAxisNeg, 1, 0);
-        m.bind(GameAction::MoveDown,        BindingSource::JoyAxisPos, 1, 0);
-        m.bind(GameAction::Jump,            BindingSource::JoyButton,  0); // A / Cross / Siri Select
-        m.bind(GameAction::ActionPrimary,   BindingSource::JoyButton,  1); // B / Circle
-        m.bind(GameAction::ActionSecondary, BindingSource::JoyButton,  2); // X / Square
-        m.bind(GameAction::Pause,           BindingSource::JoyButton,  7); // Start / Menu
+        // Gamepad & Siri Remote / MFi
+        m.bind(Action::MoveLeft,        Source::JoyAxisNeg, 0, 0);
+        m.bind(Action::MoveRight,       Source::JoyAxisPos, 0, 0);
+        m.bind(Action::MoveUp,          Source::JoyAxisNeg, 1, 0);
+        m.bind(Action::MoveDown,        Source::JoyAxisPos, 1, 0);
+        m.bind(Action::Jump,            Source::JoyButton,  0);
+        m.bind(Action::ActionPrimary,   Source::JoyButton,  1);
+        m.bind(Action::ActionSecondary, Source::JoyButton,  2);
+        m.bind(Action::Pause,           Source::JoyButton,  7);
         return m;
     }
 };
 
-struct InputState {
-    InputDevice active_device = InputDevice::KeyboardMouse;
+struct State {
+    Device active_device = Device::KeyboardMouse;
     bool auto_switch = true;
 
-    std::array<bool, static_cast<size_t>(GameAction::COUNT)> down{};
-    std::array<bool, static_cast<size_t>(GameAction::COUNT)> prev_down{};
+    // Bitmask action states (single-instruction checks)
+    uint16_t down_mask = 0;
+    uint16_t prev_mask = 0;
+    std::array<float, static_cast<size_t>(Action::COUNT)> buffer_timers{};
 
+    // Normalized 2D movement vector
     float move_x = 0.0f;
     float move_y = 0.0f;
 
@@ -121,21 +127,25 @@ struct InputState {
     bool waiting_for_rebind = false;
     int last_captured_key = 0;
 
-    // Raw hardware state caches (updated from events, evaluated via InputMap)
-    std::array<bool, ALLEGRO_KEY_MAX> keys{};
-    std::array<bool, 8> mouse_buttons{};
-    std::array<bool, 32> joy_buttons{};
+    // Compact hardware caches (1 bit per key)
+    std::bitset<ALLEGRO_KEY_MAX> keys{};
+    uint8_t mouse_mask = 0;
+    uint32_t joy_mask = 0;
     float joy_axes[4][4]{};
 
-    // Multi-touch virtual stick state (left half of screen = move stick, right half = action/jump)
+    // Multi-touch virtual stick & right-side zones
     int stick_touch_id = -1;
     float stick_origin_x = 0.0f, stick_origin_y = 0.0f;
     float touch_move_x = 0.0f, touch_move_y = 0.0f;
     bool touch_jump = false;
     bool touch_primary = false;
 
+    static constexpr uint16_t bit(Action a) {
+        return static_cast<uint16_t>(1u << static_cast<uint8_t>(a));
+    }
+
     void begin_frame() {
-        prev_down = down;
+        prev_mask = down_mask;
         pointer_clicked = false;
         last_captured_key = 0;
     }
@@ -143,35 +153,43 @@ struct InputState {
     void process_event(const ALLEGRO_EVENT& ev, float view_w, float view_h) {
         switch (ev.type) {
             case ALLEGRO_EVENT_KEY_DOWN:
-                if (ev.keyboard.keycode < ALLEGRO_KEY_MAX) keys[ev.keyboard.keycode] = true;
+                if (ev.keyboard.keycode >= 0 && ev.keyboard.keycode < ALLEGRO_KEY_MAX) {
+                    keys.set(static_cast<size_t>(ev.keyboard.keycode), true);
+                }
                 if (waiting_for_rebind) {
                     last_captured_key = ev.keyboard.keycode;
                     waiting_for_rebind = false;
                 }
-                if (auto_switch) active_device = InputDevice::KeyboardMouse;
+                if (auto_switch) active_device = Device::KeyboardMouse;
                 break;
 
             case ALLEGRO_EVENT_KEY_UP:
-                if (ev.keyboard.keycode < ALLEGRO_KEY_MAX) keys[ev.keyboard.keycode] = false;
+                if (ev.keyboard.keycode >= 0 && ev.keyboard.keycode < ALLEGRO_KEY_MAX) {
+                    keys.set(static_cast<size_t>(ev.keyboard.keycode), false);
+                }
                 break;
 
             case ALLEGRO_EVENT_MOUSE_AXES:
                 pointer_x = static_cast<float>(ev.mouse.x);
                 pointer_y = static_cast<float>(ev.mouse.y);
-                if (auto_switch) active_device = InputDevice::KeyboardMouse;
+                if (auto_switch) active_device = Device::KeyboardMouse;
                 break;
 
             case ALLEGRO_EVENT_MOUSE_BUTTON_DOWN:
-                if (ev.mouse.button < 8) mouse_buttons[ev.mouse.button] = true;
+                if (ev.mouse.button > 0 && ev.mouse.button <= 8) {
+                    mouse_mask |= static_cast<uint8_t>(1u << (ev.mouse.button - 1));
+                }
                 pointer_x = static_cast<float>(ev.mouse.x);
                 pointer_y = static_cast<float>(ev.mouse.y);
                 pointer_down = true;
                 pointer_clicked = true;
-                if (auto_switch) active_device = InputDevice::KeyboardMouse;
+                if (auto_switch) active_device = Device::KeyboardMouse;
                 break;
 
             case ALLEGRO_EVENT_MOUSE_BUTTON_UP:
-                if (ev.mouse.button < 8) mouse_buttons[ev.mouse.button] = false;
+                if (ev.mouse.button > 0 && ev.mouse.button <= 8) {
+                    mouse_mask &= static_cast<uint8_t>(~(1u << (ev.mouse.button - 1)));
+                }
                 pointer_down = false;
                 break;
 
@@ -184,24 +202,28 @@ struct InputState {
                     joy_axes[ev.joystick.stick][ev.joystick.axis] = ev.joystick.pos;
                 }
                 if (auto_switch && std::abs(ev.joystick.pos) > 0.25f) {
-                    active_device = InputDevice::Gamepad;
+                    active_device = Device::Gamepad;
                 }
                 break;
 
             case ALLEGRO_EVENT_JOYSTICK_BUTTON_DOWN:
-                if (ev.joystick.button < 32) joy_buttons[ev.joystick.button] = true;
-                if (auto_switch) active_device = InputDevice::Gamepad;
+                if (ev.joystick.button >= 0 && ev.joystick.button < 32) {
+                    joy_mask |= (1u << ev.joystick.button);
+                }
+                if (auto_switch) active_device = Device::Gamepad;
                 break;
 
             case ALLEGRO_EVENT_JOYSTICK_BUTTON_UP:
-                if (ev.joystick.button < 32) joy_buttons[ev.joystick.button] = false;
+                if (ev.joystick.button >= 0 && ev.joystick.button < 32) {
+                    joy_mask &= ~(1u << ev.joystick.button);
+                }
                 break;
 
             case ALLEGRO_EVENT_TOUCH_BEGIN: {
                 float tx = ev.touch.x, ty = ev.touch.y;
                 pointer_x = tx; pointer_y = ty;
                 pointer_down = true; pointer_clicked = true;
-                if (auto_switch) active_device = InputDevice::PenTouch;
+                if (auto_switch) active_device = Device::PenTouch;
 
                 if (tx < view_w * 0.45f && stick_touch_id == -1) {
                     stick_touch_id = ev.touch.id;
@@ -243,47 +265,56 @@ struct InputState {
         }
     }
 
-    void evaluate(const InputMap& map) {
-        down.fill(false);
+    void evaluate(const Map& map, float dt = 1.0f / 60.0f) {
+        uint16_t next_mask = 0;
 
         for (const auto& b : map.bindings) {
             bool active = false;
             switch (b.source) {
-                case BindingSource::Key:
-                    active = (b.code >= 0 && b.code < ALLEGRO_KEY_MAX) && keys[b.code];
+                case Source::Key:
+                    active = (b.code >= 0 && b.code < ALLEGRO_KEY_MAX) && keys.test(static_cast<size_t>(b.code));
                     break;
-                case BindingSource::MouseButton:
-                    active = (b.code >= 0 && b.code < 8) && mouse_buttons[b.code];
+                case Source::MouseButton:
+                    active = (b.code > 0 && b.code <= 8) && ((mouse_mask & (1u << (b.code - 1))) != 0);
                     break;
-                case BindingSource::JoyButton:
-                    active = (b.code >= 0 && b.code < 32) && joy_buttons[b.code];
+                case Source::JoyButton:
+                    active = (b.code >= 0 && b.code < 32) && ((joy_mask & (1u << b.code)) != 0);
                     break;
-                case BindingSource::JoyAxisNeg:
+                case Source::JoyAxisNeg:
                     active = (b.stick < 4 && b.code < 4) && (joy_axes[b.stick][b.code] < -b.deadzone);
                     break;
-                case BindingSource::JoyAxisPos:
+                case Source::JoyAxisPos:
                     active = (b.stick < 4 && b.code < 4) && (joy_axes[b.stick][b.code] > b.deadzone);
                     break;
             }
-            if (active) down[static_cast<size_t>(b.action)] = true;
+            if (active) next_mask |= bit(b.action);
         }
 
         // Merge Multi-Touch Virtual Controls
-        if (touch_jump)          down[size_t(GameAction::Jump)] = true;
-        if (touch_primary)       down[size_t(GameAction::ActionPrimary)] = true;
-        if (touch_move_x < -0.25f) down[size_t(GameAction::MoveLeft)] = true;
-        if (touch_move_x >  0.25f) down[size_t(GameAction::MoveRight)] = true;
-        if (touch_move_y < -0.25f) down[size_t(GameAction::MoveUp)] = true;
-        if (touch_move_y >  0.25f) down[size_t(GameAction::MoveDown)] = true;
+        if (touch_jump)          next_mask |= bit(Action::Jump);
+        if (touch_primary)       next_mask |= bit(Action::ActionPrimary);
+        if (touch_move_x < -0.25f) next_mask |= bit(Action::MoveLeft);
+        if (touch_move_x >  0.25f) next_mask |= bit(Action::MoveRight);
+        if (touch_move_y < -0.25f) next_mask |= bit(Action::MoveUp);
+        if (touch_move_y >  0.25f) next_mask |= bit(Action::MoveDown);
+
+        down_mask = next_mask;
+
+        // Update 120ms input buffer timers
+        uint16_t newly_pressed = down_mask & ~prev_mask;
+        for (size_t i = 0; i < static_cast<size_t>(Action::COUNT); ++i) {
+            if (newly_pressed & (1u << i)) buffer_timers[i] = 0.12f;
+            else buffer_timers[i] = std::max(0.0f, buffer_timers[i] - dt);
+        }
 
         // Compute normalized movement vector
-        float digital_x = (is_down(GameAction::MoveRight) ? 1.0f : 0.0f) - (is_down(GameAction::MoveLeft) ? 1.0f : 0.0f);
-        float digital_y = (is_down(GameAction::MoveDown)  ? 1.0f : 0.0f) - (is_down(GameAction::MoveUp)   ? 1.0f : 0.0f);
+        float digital_x = (is_down(Action::MoveRight) ? 1.0f : 0.0f) - (is_down(Action::MoveLeft) ? 1.0f : 0.0f);
+        float digital_y = (is_down(Action::MoveDown)  ? 1.0f : 0.0f) - (is_down(Action::MoveUp)   ? 1.0f : 0.0f);
 
-        if (active_device == InputDevice::PenTouch && stick_touch_id != -1) {
+        if (active_device == Device::PenTouch && stick_touch_id != -1) {
             move_x = touch_move_x;
             move_y = touch_move_y;
-        } else if (active_device == InputDevice::Gamepad && std::hypot(joy_axes[0][0], joy_axes[0][1]) > 0.25f) {
+        } else if (active_device == Device::Gamepad && std::hypot(joy_axes[0][0], joy_axes[0][1]) > 0.25f) {
             move_x = joy_axes[0][0];
             move_y = joy_axes[0][1];
         } else {
@@ -292,6 +323,27 @@ struct InputState {
         }
     }
 
-    bool is_down(GameAction a) const    { return down[static_cast<size_t>(a)]; }
-    bool is_pressed(GameAction a) const { return down[size_t(a)] && !prev_down[size_t(a)]; }
+    bool is_down(Action a) const     { return (down_mask & bit(a)) != 0; }
+    bool is_pressed(Action a) const  { return ((down_mask & ~prev_mask) & bit(a)) != 0; }
+    bool is_released(Action a) const { return ((~down_mask & prev_mask) & bit(a)) != 0; }
+
+    // Consumes a buffered press within the last 120ms (great for responsive platformer jumps)
+    bool consume_buffered(Action a) {
+        size_t idx = static_cast<size_t>(a);
+        if (buffer_timers[idx] > 0.0f) {
+            buffer_timers[idx] = 0.0f;
+            return true;
+        }
+        return false;
+    }
 };
+
+} // namespace input
+
+// Backward-compatible aliases so existing examples & panels compile without edits
+using InputDevice   = input::Device;
+using GameAction    = input::Action;
+using BindingSource = input::Source;
+using InputBinding  = input::Binding;
+using InputMap      = input::Map;
+using InputState    = input::State;

@@ -41,7 +41,7 @@ struct Breakable {
 // 5. Parameterizable Paddle / Player Steering
 struct MotorControl {
     float accel_x = 900.0f;
-    float accel_y = 0.0f;          // 0 = Ground/Paddle mode; >0 = 360° thruster mode
+    float accel_y = 0.0f;          // 0 = Ground/Paddle mode; >0 = 360 thruster mode
     float max_speed = 480.0f;
     bool instant_velocity = false;
 };

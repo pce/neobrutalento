@@ -1,21 +1,25 @@
+// @tag: UI PANEL // AUDIO
+// @title: ui_panels::draw_audio_panel
+// @desc: Collapsible audio collection switcher, 4-bus stem mixer, transport & track list.
 #pragma once
+
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_primitives.h>
-#include <allegro5/allegro_font.h>
 #include <string>
 #include <string_view>
-// #include <format> // Disabled for cross-platform compatibility - use str_fmt instead
-// // #include <format> // Disabled for cross-platform compatibility - use str_fmt instead // Disabled for cross-platform compatibility - use str_fmt instead
 #include <algorithm>
 #include <cmath>
 
-#include "ui/theme.hpp"
 #include "ui/ui.hpp"
+#include "ui/elements/button.hpp"
+#include "ui/elements/list.hpp"
 #include "audio/playlist.hpp"
 #include "audio/collections.hpp"
 #include "audio/layers.hpp"
 #include "core/assets.hpp"
+#include "core/str_fmt.hpp"
 
+/// Persistent UI state for the bottom-left Audio Collection & Mixer panel.
 struct AudioPanelState {
     bool open = false;
     int scroll_offset = 0;
@@ -34,41 +38,35 @@ struct AudioPanelState {
 
 namespace ui_panels {
 
-// Monochrome brutalist bass/peak energy visualizer bar
-inline void draw_audio_meter(UiContext& ui, const PlaylistEngine& audio) {
+/// Renders a 16-bar monochrome bass/peak energy visualizer slot inside the active layout container.
+inline void draw_audio_meter(ui::State& ui, const PlaylistEngine& audio) {
     const auto& t = ui.theme;
-    Rect r = ui.next_slot(24.0f);
-
-    al_draw_filled_rectangle(r.x + t.shadow_offset, r.y + t.shadow_offset,
-                             r.x + r.w + t.shadow_offset, r.y + r.h + t.shadow_offset, t.ink);
-    al_draw_filled_rectangle(r.x, r.y, r.x + r.w, r.y + r.h, t.bg);
+    ui::Rect r = ui::next_slot(ui, 24.0f);
+    ui::draw_brutal_card(t, r, t.bg, true);
 
     constexpr int num_bars = 16;
     float inner_w = r.w - t.padding * 2.0f;
     float bar_gap = 3.0f;
-    float bar_w = (inner_w - bar_gap * (num_bars - 1)) / static_cast<float>(num_bars);
+    float bar_w   = (inner_w - bar_gap * (num_bars - 1)) / static_cast<float>(num_bars);
 
     for (int i = 0; i < num_bars; ++i) {
-        float norm_idx = static_cast<float>(i) / static_cast<float>(num_bars - 1);
-        float energy = (1.0f - norm_idx) * audio.smooth_bass + norm_idx * audio.smooth_peak;
-        float shape = 0.65f + 0.35f * std::sin(norm_idx * 3.14159f);
-        float fill_h = std::clamp(energy * shape, 0.08f, 1.0f) * (r.h - 8.0f);
-
-        float bx = r.x + t.padding + i * (bar_w + bar_gap);
+        float norm_idx  = static_cast<float>(i) / static_cast<float>(num_bars - 1);
+        float energy    = (1.0f - norm_idx) * audio.smooth_bass + norm_idx * audio.smooth_peak;
+        float shape     = 0.65f + 0.35f * std::sin(norm_idx * 3.14159f);
+        float fill_h    = std::clamp(energy * shape, 0.08f, 1.0f) * (r.h - 8.0f);
+        float bx        = r.x + t.padding + i * (bar_w + bar_gap);
         float by_bottom = r.y + r.h - 4.0f;
         al_draw_filled_rectangle(bx, by_bottom - fill_h, bx + bar_w, by_bottom, t.ink);
     }
-
-    al_draw_rectangle(r.x, r.y, r.x + r.w, r.y + r.h, t.ink, t.border_width);
 }
 
-// Collapsible Audio Collection, Layer Mixer & Playlist Panel (docked bottom-left)
-inline void draw_audio_panel(UiContext& ui, AudioPanelState& state,
+/// Draws the collapsible bottom-left Audio Collection, 4-Bus Mixer & Track List panel.
+inline void draw_audio_panel(ui::State& ui, AudioPanelState& state,
                              PlaylistEngine& audio, AudioCollectionBank& bank,
                              LayeredAudioSystem& layers, AssetManager& assets,
                              ALLEGRO_DISPLAY* display) {
     const auto& t = ui.theme;
-    const float panel_w = 320.0f;
+    const float panel_w  = 320.0f;
     const float screen_h = static_cast<float>(al_get_display_height(display));
 
     const AudioCollection* active_col = bank.current();
@@ -76,53 +74,46 @@ inline void draw_audio_panel(UiContext& ui, AudioPanelState& state,
     int visible_rows = std::min(total_tracks, AudioPanelState::max_visible_tracks);
 
     const float expanded_h = t.panel_header_height
-                           + (24.0f + t.padding)                      // Visualizer meter
-                           + (t.button_height + t.padding) * 3.0f     // Collection row + Layer mutes + Transport row
+                           + (24.0f + t.padding)
+                           + (t.button_height + t.padding) * 3.0f
                            + (t.input_height + t.padding) * std::max(1, visible_rows)
                            + t.padding * 2.0f;
 
     float panel_h = state.open ? expanded_h : (t.panel_header_height + t.padding * 2.0f);
-    float x = 16.0f;
-    float y = screen_h - panel_h - 16.0f;
+    ui::begin_box(ui, ui::LayoutDir::VBox, { 16.0f, screen_h - panel_h - 16.0f, panel_w, panel_h });
 
-    ui.begin_box(LayoutDir::VBox, { x, y, panel_w, panel_h });
-
-    // 1. Collapsible Header with Active Track Title
     std::string_view current_title = (active_col && audio.current_idx >= 0 &&
                                       audio.current_idx < static_cast<int>(active_col->track_titles.size()))
         ? std::string_view(active_col->track_titles[audio.current_idx])
         : std::string_view("NO TRACK");
 
     std::string header = state.open
-        ? str_fmt("[-] AUDIO: %s", current_title.data())
-        : str_fmt("[+] AUDIO: %s", current_title.data());
+        ? str_fmt("[-] AUDIO: %.*s", static_cast<int>(current_title.size()), current_title.data())
+        : str_fmt("[+] AUDIO: %.*s", static_cast<int>(current_title.size()), current_title.data());
 
-    if (ui.button(header, t.panel_header_height, FontRole::Title)) {
+    if (ui::button(ui, header, t.panel_header_height, FontRole::Title)) {
         state.open = !state.open;
     }
 
     if (state.open) {
-        // 2. Real-time Bass / Peak Visualizer
         draw_audio_meter(ui, audio);
 
-        // 3. Collection Switcher + Grouping Mode Row (HBox)
-        Rect col_row = ui.next_slot(t.button_height);
-        float col_btn_w = (col_row.w - t.gap) * 0.65f;
-        float grp_btn_w = (col_row.w - t.gap) * 0.35f;
+        // Collection Switcher + Grouping Mode Row
+        ui::Rect col_row = ui::next_slot(ui, t.button_height);
+        float col_btn_w  = (col_row.w - t.gap) * 0.65f;
+        float grp_btn_w  = (col_row.w - t.gap) * 0.35f;
 
-        ui.begin_box(LayoutDir::HBox, col_row, false);
+        ui::begin_box(ui, ui::LayoutDir::HBox, col_row, false);
         std::string col_label = active_col
-            ? str_fmt("COL: %s [%zu/%zu]", active_col->name, bank.active_collection_idx + 1, bank.collections.size())
+            ? str_fmt("COL: %s [%zu/%zu]", active_col->name.c_str(), bank.active_collection_idx + 1, bank.collections.size())
             : "COL: EMPTY";
-        if (ui.button(col_label, col_btn_w, FontRole::Mono) && !bank.collections.empty()) {
-            size_t next_col = (bank.active_collection_idx + 1) % bank.collections.size();
-            bank.activate_index(next_col, audio, true);
+        if (ui::button(ui, col_label, col_btn_w, FontRole::Mono) && !bank.collections.empty()) {
+            bank.activate_index((bank.active_collection_idx + 1) % bank.collections.size(), audio, true);
             state.scroll_offset = 0;
         }
 
-        // Grouping Mode Switcher (Folder vs By Type)
         const char* grp_label = (bank.grouping == CollectionGrouping::ByFolder) ? "FOLDER" : "BY TYPE";
-        if (ui.button(grp_label, grp_btn_w, FontRole::Mono)) {
+        if (ui::button(ui, grp_label, grp_btn_w, FontRole::Mono)) {
             bank.grouping = (bank.grouping == CollectionGrouping::ByFolder)
                 ? CollectionGrouping::ByExtension
                 : CollectionGrouping::ByFolder;
@@ -130,63 +121,46 @@ inline void draw_audio_panel(UiContext& ui, AudioPanelState& state,
             if (!bank.collections.empty()) bank.activate_index(0, audio, audio.is_playing);
             state.scroll_offset = 0;
         }
-        ui.end_box();
+        ui::end_box(ui);
 
-        // 4. 4-Bus FX & Stem Layer Mute Controls (MUS | AMB | STM | SFX)
-        Rect bus_row = ui.next_slot(t.button_height);
+        // 4-Bus FX & Stem Layer Mute Controls
+        ui::Rect bus_row = ui::next_slot(ui, t.button_height);
         constexpr size_t num_buses = static_cast<size_t>(AudioLayerId::COUNT);
         float bus_w = (bus_row.w - t.gap * (num_buses - 1)) / static_cast<float>(num_buses);
 
-        ui.begin_box(LayoutDir::HBox, bus_row, false);
+        ui::begin_box(ui, ui::LayoutDir::HBox, bus_row, false);
         for (size_t i = 0; i < num_buses; ++i) {
-            auto id = static_cast<AudioLayerId>(i);
+            auto id    = static_cast<AudioLayerId>(i);
             bool muted = layers.buses[i].muted;
-            std::string bus_lbl = str_fmt("%s:%s", AudioPanelState::layer_short_name(id).data(), muted ? "OFF" : "ON");
-            if (ui.button(bus_lbl, bus_w, FontRole::Mono)) {
-                layers.toggle_mute(id);
+            auto short_name = AudioPanelState::layer_short_name(id);
+            std::string bus_lbl = str_fmt("%.*s:%s", static_cast<int>(short_name.size()), short_name.data(), muted ? "OFF" : "ON");
+            if (ui::button(ui, bus_lbl, bus_w, FontRole::Mono)) {
+                layers.set_muted(id, !muted);
             }
         }
-        ui.end_box();
+        ui::end_box(ui);
 
-        // 5. Transport Control Row (PREV | PLAY/PAUSE | NEXT | LOOP)
-        Rect trans_row = ui.next_slot(t.button_height);
-        float btn_w = (trans_row.w - t.gap * 3.0f) * 0.25f;
+        // Transport Controls Row
+        ui::Rect tr_row = ui::next_slot(ui, t.button_height);
+        float tr_w = (tr_row.w - t.gap * 2.0f) / 3.0f;
+        ui::begin_box(ui, ui::LayoutDir::HBox, tr_row, false);
+        if (ui::button(ui, "|< PREV", tr_w, FontRole::Mono)) audio.prev();
+        if (ui::button(ui, audio.is_playing ? "|| PAUSE" : "> PLAY", tr_w, FontRole::Mono)) audio.toggle_play_pause();
+        if (ui::button(ui, "NEXT >|", tr_w, FontRole::Mono)) audio.next();
+        ui::end_box(ui);
 
-        ui.begin_box(LayoutDir::HBox, trans_row, false);
-        if (ui.button("|<", btn_w)) audio.prev();
-        if (ui.button(audio.is_playing ? "||" : ">", btn_w)) audio.toggle_play();
-        if (ui.button(">|", btn_w)) audio.next();
-        if (ui.button(audio.loop_playlist ? "LOOP" : "ONCE", btn_w, FontRole::Mono)) {
-            audio.loop_playlist = !audio.loop_playlist;
-        }
-        ui.end_box();
-
-        // 6. Active Collection Track List
-        if (!active_col || total_tracks == 0) {
-            ui.button("PUT TRACKS IN ASSETS/AUDIO/COLLECTIONS", t.input_height);
+        // Generic Selectable Track List
+        if (active_col) {
+            if (auto clicked = ui::selectable_list(ui, active_col->track_titles, audio.current_idx,
+                                                   state.scroll_offset, AudioPanelState::max_visible_tracks, t.input_height)) {
+                audio.play_index(*clicked);
+            }
         } else {
-            if (audio.current_idx < state.scroll_offset) {
-                state.scroll_offset = audio.current_idx;
-            } else if (audio.current_idx >= state.scroll_offset + AudioPanelState::max_visible_tracks) {
-                state.scroll_offset = audio.current_idx - AudioPanelState::max_visible_tracks + 1;
-            }
-
-            for (int i = 0; i < visible_rows; ++i) {
-                int idx = state.scroll_offset + i;
-                bool is_active = (idx == audio.current_idx);
-                std::string label = str_fmt("%02d. %s%s",
-                    idx + 1,
-                    active_col->track_titles[idx],
-                    is_active ? "  [*]" : "");
-
-                if (ui.button(label, t.input_height, FontRole::Mono)) {
-                    audio.load_track(idx, true);
-                }
-            }
+            ui::button(ui, "(NO TRACKS FOUND)", t.input_height, FontRole::Mono, false);
         }
     }
 
-    ui.end_box();
+    ui::end_box(ui);
 }
 
 } // namespace ui_panels
