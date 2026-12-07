@@ -1,5 +1,6 @@
 #include "core/app.hpp"
 #include "core/str_fmt.hpp"
+#include "ui/elements/button.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "world/visuals.hpp"
@@ -186,22 +187,24 @@ int main() {
             world_gfx::render_all(ctx.registry, ctx.ui.theme);
         },
 
-        .on_draw_ui = [&](EngineContext& ctx) {
-            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 195.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 290, panel_h});
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] 360 SECTOR HUD" : "[-] 360 SECTOR HUD", 40.0f, FontRole::Title)) {
-                ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
-            }
-            if (!ctx.ui.panel_collapsed) {
-                const auto& ptr = ctx.registry.get<Transform>(world.player);
-                int cx = static_cast<int>(std::floor(ptr.x / InfiniteWorldState::CHUNK_SIZE));
-                int cy = static_cast<int>(std::floor(ptr.y / InfiniteWorldState::CHUNK_SIZE));
-                ctx.ui.button(str_fmt("SECTOR: (%+d, %+d)", cx, cy), 30.0f, FontRole::Mono);
-                ctx.ui.button(str_fmt("DIST: %04.0fm | MAX: %04.0fm", std::hypot(ptr.x, ptr.y) * 0.1f, world.max_distance), 30.0f, FontRole::Mono);
-                ctx.ui.button(str_fmt("ENTITIES: %zu", ctx.registry.storage<entt::entity>().in_use()), 30.0f, FontRole::Mono);
-            }
-            ctx.ui.end_box();
-        }
+	.on_draw_ui = [&](EngineContext& ctx) {
+	    float panel_h = ctx.ui.panel_collapsed ? 56.0f : 195.0f;
+	    ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 290, panel_h });
+
+	    if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] 360 SECTOR HUD" : "[-] 360 SECTOR HUD", 40.0f, FontRole::Title)) {
+		ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
+	    }
+	    if (!ctx.ui.panel_collapsed) {
+		const auto& ptr = ctx.registry.get<Transform>(world.player);
+		int cx = static_cast<int>(std::floor(ptr.x / InfiniteWorldState::CHUNK_SIZE));
+		int cy = static_cast<int>(std::floor(ptr.y / InfiniteWorldState::CHUNK_SIZE));
+		ui::button(ctx.ui, str_fmt("SECTOR: (%+d, %+d)", cx, cy), 30.0f, FontRole::Mono, false);
+		ui::button(ctx.ui, str_fmt("DIST: %04.0fm | MAX: %04.0fm", std::hypot(ptr.x, ptr.y) * 0.1f, world.max_distance), 30.0f, FontRole::Mono, false);
+		ui::button(ctx.ui, str_fmt("ENTITIES: %zu", ctx.registry.storage<entt::entity>().in_use()), 30.0f, FontRole::Mono, false);
+	    }
+	    ui::end_box(ctx.ui);
+	}
+
     });
     return 0;
 }

@@ -4,6 +4,7 @@
 
 #include "core/app.hpp"
 #include "core/str_fmt.hpp"
+#include "ui/elements/button.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "world/visuals.hpp"
@@ -389,20 +390,29 @@ int main() {
             }
         },
 
-        .on_draw_ui = [&](EngineContext& ctx) {
-            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 205.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 300, panel_h});
+	.on_draw_ui = [&](EngineContext& ctx) {
+	    float panel_h = ctx.ui.panel_collapsed ? 56.0f : 235.0f;
+	    ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 320, panel_h });
 
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] WUXIA 2" : "[-] WUXIA 2", 40.0f, FontRole::Title)) {
-                ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
-            }
-            if (!ctx.ui.panel_collapsed) {
-                ctx.ui.button(str_fmt("HP: %03d%%  |  WAVE: %02d", game.player_hp, game.wave), 30.0f, FontRole::Mono);
-                ctx.ui.button(str_fmt("SCORE: %06d | COMBO: %dx", game.score, game.combo_hits), 30.0f, FontRole::Mono);
-                ctx.ui.button("[J/CLICK] SLASH  [K/SHIFT] PARRY", 28.0f);
-            }
-            ctx.ui.end_box();
-        }
+	    if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] WUXIA REALMS" : "[-] WUXIA REALMS", 40.0f, FontRole::Title)) {
+		ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
+	    }
+	    if (!ctx.ui.panel_collapsed) {
+		if (ui::button(ctx.ui, wuxia_levels::biome_name(game.current_biome), 30.0f, FontRole::Mono)) {
+		    int next = (static_cast<int>(game.current_biome) + 1) % 3;
+		    game.load_biome(static_cast<WuxiaBiome>(next));
+		}
+		ui::button(ctx.ui, str_fmt("HP:%03d%% | ALT:%03.0fm | %05d",
+			      game.player_hp, std::max(0.0f, (200.0f - ctx.registry.get<Transform>(game.player).y) * 0.1f), game.score), 30.0f, FontRole::Mono, false);
+		ui::button(ctx.ui, str_fmt("SKILLS: %s %s %s",
+			      game.has_double_jump ? "[2xJUMP]" : "[--]",
+			      game.has_iron_palm   ? "[PALM]"   : "[--]",
+			      game.has_wind_step   ? "[WIND]"   : "[--]"), 28.0f, FontRole::Mono, false);
+	    }
+	    ui::end_box(ctx.ui);
+	}
+
+       
     });
     return 0;
 }

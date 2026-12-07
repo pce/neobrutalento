@@ -1,5 +1,6 @@
 #include "core/app.hpp"
 #include "core/str_fmt.hpp"
+#include "ui/elements/button.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "world/visuals.hpp"
@@ -218,19 +219,24 @@ int main() {
             world_gfx::render_all(ctx.registry, t);
         },
 
+	
         .on_draw_ui = [&](EngineContext& ctx) {
-            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 195.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {24, 24, 280, panel_h});
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] BREAKOUT" : "[-] BREAKOUT", 40.0f, FontRole::Title)) {
-                ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
-            }
-            if (!ctx.ui.panel_collapsed) {
-                ctx.ui.button(str_fmt("SCORE: %06d | LVL: %02d", game.score, game.level), 30.0f, FontRole::Mono);
-                ctx.ui.button(str_fmt("LIVES: %d  |  COMBO: x%d", game.lives, std::max(1, game.combo)), 30.0f, FontRole::Mono);
-                if (!game.ball_launched) ctx.ui.button("[SPACE / A / TAP TO LAUNCH]", 28.0f);
-            }
-            ctx.ui.end_box();
-        }
+	    float panel_h = ctx.ui.panel_collapsed ? 56.0f : 195.0f;
+	    ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 24, 24, 280, panel_h });
+
+	    if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] BRICKBREAX" : "[-] BRICKBREAX", 40.0f, FontRole::Title)) {
+		ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
+	    }
+	    if (!ctx.ui.panel_collapsed) {
+		ui::button(ctx.ui, str_fmt("SCORE: %06d | LVL: %02d", game.score, game.level), 30.0f, FontRole::Mono, false);
+		ui::button(ctx.ui, str_fmt("LIVES: %d  |  COMBO: x%d", game.lives, std::max(1, game.combo)), 30.0f, FontRole::Mono, false);
+		if (!game.ball_launched) {
+		    ui::button(ctx.ui, "[SPACE / A / TAP TO LAUNCH]", 28.0f, FontRole::Body, false);
+		}
+	    }
+	    ui::end_box(ctx.ui);
+	}
+
     });
     return 0;
 }

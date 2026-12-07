@@ -3,12 +3,13 @@
 
 #include "core/app.hpp"
 #include "core/str_fmt.hpp"
+#include "ui/elements/button.hpp" 
+#include "ui/elements/slider.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "world/visuals.hpp"
 #include "world/behaviors.hpp"
 #include "world/particles.hpp"
-#include "world/gameplay.hpp"
 #include <array>
 #include <cmath>
 #include <algorithm>

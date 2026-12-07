@@ -4,6 +4,8 @@
 
 #include "core/app.hpp"
 #include "core/str_fmt.hpp"
+#include "ui/elements/button.hpp"
+#include "ui/elements/slider.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "world/visuals.hpp"
@@ -150,35 +152,38 @@ int main() {
             world_gfx::render_all(ctx.registry, t);
         },
 
-        .on_draw_ui = [&](EngineContext& ctx) {
-            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 315.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 305, panel_h});
 
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] TRIANGULATION" : "[-] TRIANGULATION", 40.0f, FontRole::Title)) {
-                ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
-            }
-            if (!ctx.ui.panel_collapsed) {
-                if (ctx.ui.button(str_fmt("SHAPE SIDES: %d (MORPH)", demo.active_sides), 30.0f, FontRole::Mono)) {
-                    demo.active_sides = (demo.active_sides >= 8) ? 3 : (demo.active_sides + 1);
-                    for (auto [ent, vis] : ctx.registry.view<TriNodeTag, ShapeRender>().each()) {
-                        vis.sides = demo.active_sides;
-                    }
-                }
-                ui_panels::themed_slider(ctx.ui, "MESH RADIUS", demo.mesh_cfg.connect_radius, 80.0f, 380.0f);
-                if (ctx.ui.button(demo.mesh_cfg.fill_triangles ? "TRIANGLE FILL: ON" : "TRIANGLE FILL: OFF", 30.0f)) {
-                    demo.mesh_cfg.fill_triangles = !demo.mesh_cfg.fill_triangles;
-                }
-                if (auto* kal = render_fx::find_pass(ctx.pipeline, "kaleidoscope")) {
-                    if (ctx.ui.button(kal->enabled ? "KALEIDOSCOPE FX: ON" : "KALEIDOSCOPE FX: OFF", 30.0f)) {
-                        kal->enabled = !kal->enabled;
-                    }
-                }
-                if (ctx.ui.button(str_fmt("RESEED NODES (%d)", demo.node_count), 30.0f, FontRole::Mono)) {
-                    demo.rebuild_seed(ctx.registry, ctx.cam.view_w, ctx.cam.view_h, 14);
-                }
-            }
-            ctx.ui.end_box();
-        }
+	.on_draw_ui = [&](EngineContext& ctx) {
+	    float panel_h = ctx.ui.panel_collapsed ? 56.0f : 315.0f;
+	    ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 305, panel_h });
+
+	    if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] TRIANGULATION" : "[-] TRIANGULATION", 40.0f, FontRole::Title)) {
+		ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
+	    }
+	    if (!ctx.ui.panel_collapsed) {
+		if (ui::button(ctx.ui, str_fmt("SHAPE SIDES: %d (MORPH)", demo.active_sides), 30.0f, FontRole::Mono)) {
+		    demo.active_sides = (demo.active_sides >= 8) ? 3 : (demo.active_sides + 1);
+		    for (auto [ent, vis] : ctx.registry.view<TriNodeTag, ShapeRender>().each()) {
+			vis.sides = demo.active_sides;
+		    }
+		}
+		ui::slider(ctx.ui, "MESH RADIUS", demo.mesh_cfg.connect_radius, 80.0f, 380.0f);
+		if (ui::button(ctx.ui, demo.mesh_cfg.fill_triangles ? "TRIANGLE FILL: ON" : "TRIANGLE FILL: OFF", 30.0f)) {
+		    demo.mesh_cfg.fill_triangles = !demo.mesh_cfg.fill_triangles;
+		}
+		if (auto* kal = render_fx::find_pass(ctx.pipeline, "kaleidoscope")) {
+		    if (ui::button(ctx.ui, kal->enabled ? "KALEIDOSCOPE FX: ON" : "KALEIDOSCOPE FX: OFF", 30.0f)) {
+			kal->enabled = !kal->enabled;
+		    }
+		}
+		if (ui::button(ctx.ui, str_fmt("RESEED NODES (%d)", demo.node_count), 30.0f, FontRole::Mono)) {
+		    demo.rebuild_seed(ctx.registry, ctx.cam.view_w, ctx.cam.view_h, 14);
+		}
+	    }
+	    ui::end_box(ctx.ui);
+	}
+
+
     });
     return 0;
 }
