@@ -1,8 +1,11 @@
 #include "core/app.hpp"
+#include "core/str_fmt.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
-#include "ui/elements/button.hpp"
+#include "world/visuals.hpp"
+#include "world/behaviors.hpp"
 #include "world/particles.hpp"
+#include "ui/elements/button.hpp"
 #include <algorithm>
 
 struct DemoState {
@@ -24,7 +27,6 @@ int main() {
         .on_init = [&](EngineContext& ctx) {
             state.ctx = &ctx;
 
-            // 1. Setup 2 procedural parallax grid layers
             auto make_grid_tex = [](int w, int h, int step, ALLEGRO_COLOR col) {
                 ALLEGRO_BITMAP* bmp = al_create_bitmap(w, h);
                 al_set_target_bitmap(bmp);
@@ -37,7 +39,6 @@ int main() {
             ctx.parallax.add_layer({ "far_grid",  make_grid_tex(512, 512, 64,  al_map_rgba(244, 244, 240, 35)), 0.25f, 0.25f, 0.0f, 12.0f, 0.0f, true, true });
             ctx.parallax.add_layer({ "near_grid", make_grid_tex(512, 512, 128, al_map_rgba(244, 244, 240, 70)), 0.65f, 0.65f, 1.0f, 28.0f, 0.0f, true, true });
 
-            // 2. Spawn interactive EnTT Physics + Animated Entity + Floor
             state.orb = ctx.registry.create();
             ctx.registry.emplace<Transform>(state.orb, 0.0f, -80.0f, 0.0f);
             ctx.registry.emplace<RigidBody>(state.orb, 0.0f, 0.0f, 1.0f, 0.85f);
@@ -49,7 +50,6 @@ int main() {
             ctx.registry.emplace<Collider>(floor, ShapeKind::Box, 0.0f, 240.0f, 12.0f, 0.0f, 0.0f, false, true);
             ctx.registry.emplace<PlatformBehavior>(floor, 520.0f, 0.0f, true, false);
 
-            // 3. Connect member function & instance to EnTT dispatcher
             ctx.dispatcher.sink<CollisionEvent>().connect<&DemoState::on_collision>(state);
         },
 
@@ -59,8 +59,9 @@ int main() {
             auto& rb = ctx.registry.get<RigidBody>(state.orb);
 
             rb.vx += ctx.input.move_x * 900.0f * dt;
-            if (ctx.input.is_pressed(GameAction::Jump)) rb.vy = -480.0f;
+            if (ctx.input.is_pressed(input::Action::Jump)) rb.vy = -480.0f;
 
+            world_behaviors::update(ctx.registry, dt);
             physics::step(ctx.registry, ctx.dispatcher, dt);
             anim::update(ctx.registry, ctx.dispatcher, dt);
             ctx.cam.set_target(tr.x * 0.4f, tr.y * 0.25f);
@@ -71,11 +72,16 @@ int main() {
             auto& tr = ctx.registry.get<Transform>(state.orb);
             auto& an = ctx.registry.get<Animator>(state.orb);
 
+            // Render active particles and any ShapeRender entities
+            world_gfx::render_all(ctx.registry, t);
+
+            // Render brutalist floor slab
             al_draw_filled_rectangle(-240 + t.shadow_offset, 128 + t.shadow_offset,
                                       240 + t.shadow_offset, 152 + t.shadow_offset, t.ink);
             al_draw_filled_rectangle(-240, 128, 240, 152, t.bg);
             al_draw_rectangle(-240, 128, 240, 152, t.ink, t.border_width);
 
+            // Render squash-and-stretch audio-reactive orb
             float squash = (an.current == AnimState::Bounce) ? (1.0f - an.eased_value) * 8.0f : 0.0f;
             float rx = 24.0f + squash + ctx.audio.smooth_bass * 10.0f;
             float ry = 24.0f - squash * 0.5f + ctx.audio.smooth_bass * 10.0f;
@@ -92,12 +98,12 @@ int main() {
                 ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
             }
             if (!ctx.ui.panel_collapsed) {
-                if (ui::button(ctx.ui, "SPAWN SHAPE BURST", 34.0f)) {
-                    const auto& ptr = ctx.registry.get<Transform>(player);
+                if (ui::button(ctx.ui, "SPAWN SHAPE BURST", 34.0f) && ctx.registry.valid(state.orb)) {
+                    const auto& ptr = ctx.registry.get<Transform>(state.orb);
                     particles::spawn_burst(ctx.registry, ptr.x, ptr.y, { .count = 16, .lifetime = 0.45f });
                     ctx.fx.impulse_impact(0.65f);
                 }
-                ui::button(ctx.ui, str_fmt("ENTITIES: %zu", ctx.registry.storage<entt::entity>().in_use()), 30.0f, FontRole::Mono, false);
+                ui::button(ctx.ui, str_fmt("ENTITIES: %zu", ctx.registry.storage<entt::entity>().size()), 30.0f, FontRole::Mono, false);
                 ui::button(ctx.ui, "[ARROWS/WASD] MOVE  [SPACE] JUMP", 28.0f, FontRole::Body, false);
             }
             ui::end_box(ctx.ui);

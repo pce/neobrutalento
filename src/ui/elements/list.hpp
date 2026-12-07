@@ -1,81 +1,41 @@
+// @tag: UI ELEMENT // LIST
+// @title: ui::selectable_list
+// @desc: Generic data-driven scrollable list returning the clicked item index as std::optional<int>.
 #pragma once
-#include <allegro5/allegro_font.h>
-#include <string_view>
-#include <vector>
-#include <memory>
+
+#include <string>
+#include <span>
 #include <optional>
-#include "ui/layout.hpp"
+#include <algorithm>
+#include "ui/elements/button.hpp"
+#include "core/str_fmt.hpp"
 
 namespace ui {
 
-/// A simple selectable list component for displaying and selecting items.
-/// @param s UI state
-/// @param items Vector of items to display
-/// @param selected_idx Index of the currently selected item
-/// @param scroll_offset Vertical scroll offset
-/// @param item_height Height of each item
-/// @return Optional index of the selected item
-inline std::optional<int> selectable_list(State& s, const std::vector<std::string>& items,
-                                          int selected_idx, int scroll_offset, float item_height) {
-    const auto& t = s.theme;
-    float list_h = item_height * std::min(static_cast<int>(items.size()), 5);
-    float list_y = scroll_offset * item_height;
-
-    Rect r = next_slot(s, item_height);
-    r.y = list_y;
-    r.h = list_h;
-
-    uint32_t id = hash_id("list", static_cast<uint32_t>(r.x) ^ (static_cast<uint32_t>(r.y) << 16));
-
-    bool throttled = s.is_throttled(id);
-    bool interactive = !throttled;
-
-    // Draw background
-    ALLEGRO_COLOR fill = !interactive ? t.accent : t.bg;
-    draw_brutal_card(t, r, fill, interactive);
-
-    // Draw items
-    int visible_count = std::min(static_cast<int>(items.size()), 5);
-    float item_h = item_height;
-    float item_w = r.w - t.padding * 2.0f;
-
-    for (int i = 0; i < visible_count; ++i) {
-        float iy = list_y + i * item_h;
-        float ix = r.x + t.padding;
-
-        std::string& item = items[scroll_offset + i];
-        ALLEGRO_COLOR item_fill = (scroll_offset + i == selected_idx) ? t.accent : t.bg;
-        ALLEGRO_COLOR item_text = (scroll_offset + i == selected_idx) ? t.ink : t.accent;
-
-        draw_brutal_card(t, {ix, iy, item_w, item_h}, item_fill, true);
-
-        if (ALLEGRO_FONT* f = t.font(FontRole::Body)) {
-            int tw = al_get_text_width(f, item.c_str());
-            int th = al_get_font_line_height(f);
-            float tx = ix + (item_w - tw) * 0.5f;
-            float ty = iy + (item_h - th) * 0.5f;
-            al_draw_text(f, item_text, tx, ty, 0, item.c_str());
-        }
+/// Renders a scrollable window of selectable rows from any `std::span<const std::string>`.
+/// @return Index of the clicked row (`0 .. items.size() - 1`), or `std::nullopt` if none was clicked.
+inline std::optional<int> selectable_list(State& s, std::span<const std::string> items,
+                                          int selected_idx, int scroll_offset = 0,
+                                          int max_rows = 5, float row_h = 28.0f) {
+    if (items.empty()) {
+        button(s, "(EMPTY)", row_h, FontRole::Mono, false);
+        return std::nullopt;
     }
 
-    // Handle mouse clicks
-    if (interactive && s.mouse_down && s.mouse_x >= r.x && s.mouse_x <= r.x + r.w &&
-        s.mouse_y >= r.y && s.mouse_y <= r.y + r.h) {
-        int clicked_idx = -1;
-        for (int i = 0; i < visible_count; ++i) {
-            float iy = list_y + i * item_h;
-            if (s.mouse_y >= iy && s.mouse_y <= iy + item_h) {
-                clicked_idx = scroll_offset + i;
-                break;
-            }
-        }
-        if (clicked_idx >= 0 && clicked_idx < static_cast<int>(items.size())) {
-            selected_idx = clicked_idx;
-            s.consume_click(id);
+    int total = static_cast<int>(items.size());
+    int count = std::min(total, max_rows);
+    int start = std::clamp(scroll_offset, 0, std::max(0, total - count));
+
+    std::optional<int> clicked_idx;
+    for (int row = 0; row < count; ++row) {
+        int idx = start + row;
+        bool active = (idx == selected_idx);
+        std::string lbl = str_fmt("%02d. %s%s", idx + 1, items[idx].c_str(), active ? " [*]" : "");
+        if (button(s, lbl, row_h, FontRole::Mono)) {
+            clicked_idx = idx;
         }
     }
-
-    return selected_idx;
+    return clicked_idx;
 }
 
 } // namespace ui
