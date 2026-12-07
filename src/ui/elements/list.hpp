@@ -3,6 +3,7 @@
 #include <string_view>
 #include <vector>
 #include <memory>
+#include <optional>
 #include "ui/layout.hpp"
 
 namespace ui {
@@ -13,9 +14,9 @@ namespace ui {
 /// @param selected_idx Index of the currently selected item
 /// @param scroll_offset Vertical scroll offset
 /// @param item_height Height of each item
-/// @return Pointer to the selected item, or nullptr if no item was selected
-inline std::string* selectable_list(State& s, const std::vector<std::string>& items,
-                                    int selected_idx, int scroll_offset, float item_height) {
+/// @return Optional index of the selected item
+inline std::optional<int> selectable_list(State& s, const std::vector<std::string>& items,
+                                          int selected_idx, int scroll_offset, float item_height) {
     const auto& t = s.theme;
     float list_h = item_height * std::min(static_cast<int>(items.size()), 5);
     float list_y = scroll_offset * item_height;
@@ -74,7 +75,7 @@ inline std::string* selectable_list(State& s, const std::vector<std::string>& it
         }
     }
 
-    return &items[selected_idx];
+    return selected_idx;
 }
 
 } // namespace ui

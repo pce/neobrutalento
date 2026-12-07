@@ -151,9 +151,9 @@ inline void draw_audio_panel(ui::State& ui, AudioPanelState& state,
 
         // Generic Selectable Track List
         if (active_col) {
-            if (auto clicked = ui::selectable_list(ui, active_col->track_titles, audio.current_idx,
-                                                   state.scroll_offset, AudioPanelState::max_visible_tracks, t.input_height)) {
-                audio.play_index(*clicked);
+            if (auto selected_idx = ui::selectable_list(ui, active_col->track_titles, audio.current_idx,
+                                                       state.scroll_offset, AudioPanelState::max_visible_tracks, t.input_height)) {
+                audio.load_track(*selected_idx);
             }
         } else {
             ui::button(ui, "(NO TRACKS FOUND)", t.input_height, FontRole::Mono, false);

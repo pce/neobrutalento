@@ -343,7 +343,7 @@ struct State {
     }
 
     // Process event and update pointer state
-    void process_event(const ALLEGRO_EVENT& ev, const Map& map) {
+    void process_event(const ALLEGRO_EVENT& ev, float view_w, float view_h) {
         switch (ev.type) {
             case ALLEGRO_EVENT_KEY_DOWN:
                 if (ev.keyboard.keycode >= 0 && ev.keyboard.keycode < ALLEGRO_KEY_MAX) {
@@ -457,8 +457,12 @@ struct State {
                 }
                 break;
         }
-        evaluate(map, 1.0f / 60.0f);
+        evaluate(map);
     }
+
+    // View dimensions
+    float view_w = 0.0f;
+    float view_h = 0.0f;
 
     // Update pointer state
     void update_pointer(float view_w, float view_h) {
@@ -490,7 +494,7 @@ struct State {
     }
 
     uint32_t pointer_id = -1;
-}
+};
 
 } // namespace input
 

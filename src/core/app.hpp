@@ -24,7 +24,7 @@
 #include "core/settings.hpp"
 #include "core/input.hpp"
 #include "render/pipeline.hpp"
-#include "render/shader_loader.hpp"
+#include "shader/shader_loader.hpp"
 #include "render/fx_presets.hpp"
 #include "render/fx_director.hpp"
 #include "audio/playlist.hpp"

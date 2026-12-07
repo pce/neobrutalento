@@ -16,7 +16,7 @@ inline bool button(State& s, std::string_view label, float size = 36.0f,
     bool hovered = interactive && r.contains(s.mouse_x, s.mouse_y);
     bool pressed = hovered && s.mouse_down;
 
-    ALLEGRO_COLOR fill = !interactive ? t.accent : get_color(t, hovered, pressed);
+    ALLEGRO_COLOR fill = !interactive ? t.accent : t.get_color(hovered, pressed);
     ALLEGRO_COLOR text_col = (pressed) ? t.bg : t.ink;
 
     draw_brutal_card(t, r, fill, interactive);

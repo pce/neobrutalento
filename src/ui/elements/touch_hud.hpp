@@ -1,46 +1,70 @@
+// @tag: UI ELEMENT // TOUCH HUD
+// @title: ui::draw_touch_overlay
+// @desc: Automatic monochrome brutalist virtual thumbstick and action pads rendered when touch input is active.
 #pragma once
+
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_primitives.h>
-#include <string_view>
-#include "ui/layout.hpp"
+#include <allegro5/allegro_font.h>
+#include "ui/types.hpp"
+#include "core/input.hpp"
 
 namespace ui {
 
-/// Touch HUD overlay for mobile/touch devices.
-/// Shows touch zones, current touch count, and touch positions.
-inline void draw_touch_overlay(State& s, int touch_count, const std::vector<ALLEGRO_TOUCH_EVENT>& touches) {
+/// Renders a floating virtual analog thumbstick (left side) and brutalist action pads (`JUMP` / `ACT`, right side)
+/// whenever `input.active_device == input::Device::PenTouch` and `s.show_touch_controls` is true.
+inline void draw_touch_overlay(const State& s, const input::State& input, float view_w, float view_h) {
+    if (!s.show_touch_controls || input.active_device != input::Device::PenTouch) return;
+
     const auto& t = s.theme;
+    constexpr float outer_r = 56.0f;
+    constexpr float knob_r  = 20.0f;
 
-    // Semi-transparent overlay
-    ALLEGRO_COLOR overlay = al_map_rgba(0, 0, 0, 40);
-    al_draw_filled_rectangle(0, 0, al_get_display_width(al_get_current_display()),
-                             al_get_display_height(al_get_current_display()), overlay);
+    bool dragging = (input.stick_touch_id != -1);
+    float cx = dragging ? input.stick_origin_x : 96.0f;
+    float cy = dragging ? input.stick_origin_y : (view_h - 110.0f);
 
-    // Draw touch count
-    Rect r = next_slot(s, 24.0f);
-    al_draw_filled_rectangle(r.x, r.y, r.x + r.w, r.y + r.h, t.bg);
-    al_draw_filled_rectangle(r.x + 2, r.y + 2, r.x + r.w - 2, r.y + r.h - 2, t.ink);
-    al_draw_text(t.font(FontRole::Body), t.ink, r.x + 8, r.y + 10, 0, str_fmt("TOUCHES: %d", touch_count).c_str());
+    ALLEGRO_COLOR ring_col = al_map_rgba_f(t.bg.r, t.bg.g, t.bg.b, dragging ? 0.85f : 0.35f);
+    ALLEGRO_COLOR fill_col = al_map_rgba_f(t.bg.r, t.bg.g, t.bg.b, dragging ? 0.20f : 0.08f);
 
-    // Draw touch positions
-    for (const auto& ev : touches) {
-        if (ev.id == -1) continue; // Ignore cancelled touches
+    al_draw_filled_circle(cx, cy, outer_r, fill_col);
+    al_draw_circle(cx, cy, outer_r, ring_col, t.border_width);
+    al_draw_line(cx - 8.0f, cy, cx + 8.0f, cy, ring_col, 1.5f);
+    al_draw_line(cx, cy - 8.0f, cx, cy + 8.0f, ring_col, 1.5f);
 
-        float scale = s.scale;
-        float tx = ev.x * scale;
-        float ty = ev.y * scale;
+    float kx = cx + input.touch_move_x * (outer_r - knob_r * 0.5f);
+    float ky = cy + input.touch_move_y * (outer_r - knob_r * 0.5f);
 
-        // Touch circle
-        float radius = 12.0f * scale;
-        al_draw_filled_circle(tx, ty, radius, t.accent);
-
-        // Touch ID
-        Rect id_rect = next_slot(s, 16.0f);
-        id_rect.x = tx - id_rect.w / 2.0f;
-        id_rect.y = ty - id_rect.h / 2.0f;
-        al_draw_filled_rectangle(id_rect.x, id_rect.y, id_rect.x + id_rect.w, id_rect.y + id_rect.h, t.bg);
-        al_draw_text(t.font(FontRole::Body), t.ink, id_rect.x + 4, id_rect.y + 6, 0, str_fmt("%d", ev.id).c_str());
+    if (dragging) {
+        al_draw_line(cx, cy, kx, ky, ring_col, 2.0f);
     }
+    al_draw_filled_circle(kx + t.shadow_offset, ky + t.shadow_offset, knob_r, t.ink);
+    al_draw_filled_circle(kx, ky, knob_r, dragging ? t.bg : ring_col);
+    al_draw_circle(kx, ky, knob_r, t.ink, t.border_width);
+
+    auto draw_pad = [&](float px, float py, float pw, float ph, const char* label, bool pressed) {
+        ALLEGRO_COLOR bg = pressed ? t.bg : al_map_rgba_f(t.ink.r, t.ink.g, t.ink.b, 0.45f);
+        ALLEGRO_COLOR fg = pressed ? t.ink : t.bg;
+
+        al_draw_filled_rectangle(px + t.shadow_offset, py + t.shadow_offset,
+                                 px + pw + t.shadow_offset, py + ph + t.shadow_offset, t.ink);
+        al_draw_filled_rectangle(px, py, px + pw, py + ph, bg);
+        al_draw_rectangle(px, py, px + pw, py + ph, t.bg, t.border_width);
+
+        if (ALLEGRO_FONT* f = t.font(FontRole::Mono)) {
+            int tw = al_get_text_width(f, label);
+            float tx = px + (pw - tw) * 0.5f;
+            float ty = py + (ph - al_get_font_line_height(f)) * 0.5f;
+            al_draw_text(f, fg, tx, ty, 0, label);
+        }
+    };
+
+    const float pad_w   = 78.0f;
+    const float pad_h   = 46.0f;
+    const float right_x = view_w - pad_w - 24.0f;
+
+    draw_pad(right_x, view_h * 0.55f - pad_h - 10.0f, pad_w, pad_h, "JUMP", input.touch_jump);
+    draw_pad(right_x, view_h * 0.55f + 10.0f,         pad_w, pad_h, "ACT",  input.touch_primary);
 }
 
 } // namespace ui

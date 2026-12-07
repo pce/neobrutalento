@@ -2,6 +2,7 @@
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
 #include "ui/elements/button.hpp"
+#include "world/particles.hpp"
 #include <algorithm>
 
 struct DemoState {
