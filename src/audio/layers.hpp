@@ -79,6 +79,14 @@ struct LayeredAudioSystem {
         }
     }
 
+    void set_muted(AudioLayerId layer, bool muted) {
+        auto& bus = buses[size_t(layer)];
+        bus.muted = muted;
+        if (bus.sub_mixer) {
+            al_set_mixer_gain(bus.sub_mixer, muted ? 0.0f : bus.gain);
+        }
+    }
+
     void update(float dt) {
         for (auto& bus : buses) {
             if (!bus.sub_mixer) continue;

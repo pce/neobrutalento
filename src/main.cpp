@@ -1,6 +1,7 @@
 #include "core/app.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
+#include "ui/elements/button.hpp"
 #include <algorithm>
 
 struct DemoState {
@@ -84,21 +85,21 @@ int main() {
 
         .on_draw_ui = [&](EngineContext& ctx) {
             float panel_h = ctx.ui.panel_collapsed ? 56.0f : 230.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 290, panel_h});
+            ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 290, panel_h });
 
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] FRAMEWORK DEMO" : "[-] FRAMEWORK DEMO", 40.0f)) {
+            if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] FRAMEWORK DEMO" : "[-] FRAMEWORK DEMO", 40.0f, FontRole::Title)) {
                 ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
             }
             if (!ctx.ui.panel_collapsed) {
-                if (ctx.ui.button("TRIGGER GLITCH PULSE", 32.0f) && !ctx.pipeline.post_passes.empty()) {
-                    ctx.pipeline.post_passes[0].params[0].value = 0.85f;
+                if (ui::button(ctx.ui, "SPAWN SHAPE BURST", 34.0f)) {
+                    const auto& ptr = ctx.registry.get<Transform>(player);
+                    particles::spawn_burst(ctx.registry, ptr.x, ptr.y, { .count = 16, .lifetime = 0.45f });
+                    ctx.fx.impulse_impact(0.65f);
                 }
-                if (!ctx.pipeline.post_passes.empty() && ctx.pipeline.post_passes[0].params.size() >= 3) {
-                    ui_panels::themed_slider(ctx.ui, "DITHER", ctx.pipeline.post_passes[0].params[1].value, 0.0f, 1.0f);
-                    ui_panels::themed_slider(ctx.ui, "CONTRAST", ctx.pipeline.post_passes[0].params[2].value, 0.5f, 2.0f);
-                }
+                ui::button(ctx.ui, str_fmt("ENTITIES: %zu", ctx.registry.storage<entt::entity>().in_use()), 30.0f, FontRole::Mono, false);
+                ui::button(ctx.ui, "[ARROWS/WASD] MOVE  [SPACE] JUMP", 28.0f, FontRole::Body, false);
             }
-            ctx.ui.end_box();
+            ui::end_box(ctx.ui);
         }
     });
     return 0;

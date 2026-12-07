@@ -23,6 +23,7 @@
 #include "gfx/cam.hpp"
 #include "gfx/parallax.hpp"
 #include "ui/ui.hpp"
+#include "ui/elements/touch_hud.hpp"
 #include "ui/panels/settings.hpp"
 #include "ui/panels/audio.hpp"
 #include "ui/panels/shaders.hpp"
@@ -43,7 +44,7 @@ struct EngineContext {
 
     Camera cam;
     ParallaxSystem parallax;
-    UiContext ui;
+    ui::State ui;
 
     SettingsPanelState settings_panel;
     AudioPanelState audio_panel;

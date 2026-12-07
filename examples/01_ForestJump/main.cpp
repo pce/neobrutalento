@@ -2,6 +2,7 @@
 // Composed entirely from reusable DoD building blocks in src/
 
 #include "core/app.hpp"
+#include "ui/elements/button.hpp"
 #include "core/str_fmt.hpp"
 #include "physics/solver.hpp"
 #include "gfx/animation.hpp"
@@ -176,17 +177,19 @@ int main() {
 
         .on_draw_ui = [&](EngineContext& ctx) {
             float panel_h = ctx.ui.panel_collapsed ? 56.0f : 165.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 290, panel_h});
+            ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 290, panel_h });
 
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] FOREST JUMPER" : "[-] FOREST JUMPER", 40.0f, FontRole::Title)) {
+            if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] FOREST JUMPER" : "[-] FOREST JUMPER", 40.0f, FontRole::Title)) {
                 ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
             }
             if (!ctx.ui.panel_collapsed) {
-                ctx.ui.button(str_fmt("SCORE: %05.0f | BEST: %05.0f", game.score, game.high_score), 30.0f, FontRole::Mono);
-                ctx.ui.button(str_fmt("BEAT BOOST: %d%%", static_cast<int>(ctx.audio.smooth_bass * 100.0f)), 30.0f, FontRole::Mono);
+                ui::button(ctx.ui, str_fmt("SCORE: %05.0f | BEST: %05.0f", game.score, game.high_score), 30.0f, FontRole::Mono, false);
+                ui::button(ctx.ui, str_fmt("BEAT BOOST: %d%%", static_cast<int>(ctx.audio.smooth_bass * 100.0f)), 30.0f, FontRole::Mono, false);
             }
-            ctx.ui.end_box();
+            ui::end_box(ctx.ui);
         }
+
+
     });
     return 0;
 }

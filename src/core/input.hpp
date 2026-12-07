@@ -336,7 +336,161 @@ struct State {
         }
         return false;
     }
-};
+
+    // Update input state from keymap
+    void update(const Map& map) {
+        evaluate(map, 1.0f / 60.0f);
+    }
+
+    // Process event and update pointer state
+    void process_event(const ALLEGRO_EVENT& ev, const Map& map) {
+        switch (ev.type) {
+            case ALLEGRO_EVENT_KEY_DOWN:
+                if (ev.keyboard.keycode >= 0 && ev.keyboard.keycode < ALLEGRO_KEY_MAX) {
+                    keys.set(static_cast<size_t>(ev.keyboard.keycode), true);
+                }
+                if (waiting_for_rebind) {
+                    last_captured_key = ev.keyboard.keycode;
+                    waiting_for_rebind = false;
+                }
+                if (auto_switch) active_device = Device::KeyboardMouse;
+                break;
+
+            case ALLEGRO_EVENT_KEY_UP:
+                if (ev.keyboard.keycode >= 0 && ev.keyboard.keycode < ALLEGRO_KEY_MAX) {
+                    keys.set(static_cast<size_t>(ev.keyboard.keycode), false);
+                }
+                break;
+
+            case ALLEGRO_EVENT_MOUSE_AXES:
+                pointer_x = static_cast<float>(ev.mouse.x);
+                pointer_y = static_cast<float>(ev.mouse.y);
+                if (auto_switch) active_device = Device::KeyboardMouse;
+                break;
+
+            case ALLEGRO_EVENT_MOUSE_BUTTON_DOWN:
+                if (ev.mouse.button > 0 && ev.mouse.button <= 8) {
+                    mouse_mask |= static_cast<uint8_t>(1u << (ev.mouse.button - 1));
+                }
+                pointer_x = static_cast<float>(ev.mouse.x);
+                pointer_y = static_cast<float>(ev.mouse.y);
+                pointer_down = true;
+                pointer_clicked = true;
+                if (auto_switch) active_device = Device::KeyboardMouse;
+                break;
+
+            case ALLEGRO_EVENT_MOUSE_BUTTON_UP:
+                if (ev.mouse.button > 0 && ev.mouse.button <= 8) {
+                    mouse_mask &= static_cast<uint8_t>(~(1u << (ev.mouse.button - 1)));
+                }
+                pointer_down = false;
+                pointer_clicked = false;
+                break;
+
+            case ALLEGRO_EVENT_JOYSTICK_CONFIGURATION:
+                al_reconfigure_joysticks();
+                break;
+
+            case ALLEGRO_EVENT_JOYSTICK_AXIS:
+                if (ev.joystick.stick < 4 && ev.joystick.axis < 4) {
+                    joy_axes[ev.joystick.stick][ev.joystick.axis] = ev.joystick.pos;
+                }
+                if (auto_switch && std::abs(ev.joystick.pos) > 0.25f) {
+                    active_device = Device::Gamepad;
+                }
+                break;
+
+            case ALLEGRO_EVENT_JOYSTICK_BUTTON_DOWN:
+                if (ev.joystick.button >= 0 && ev.joystick.button < 32) {
+                    joy_mask |= (1u << ev.joystick.button);
+                }
+                if (auto_switch) active_device = Device::Gamepad;
+                break;
+
+            case ALLEGRO_EVENT_JOYSTICK_BUTTON_UP:
+                if (ev.joystick.button >= 0 && ev.joystick.button < 32) {
+                    joy_mask &= ~(1u << ev.joystick.button);
+                }
+                break;
+
+            case ALLEGRO_EVENT_TOUCH_BEGIN: {
+                float tx = ev.touch.x, ty = ev.touch.y;
+                pointer_x = tx; pointer_y = ty;
+                pointer_down = true; pointer_clicked = true;
+                if (auto_switch) active_device = Device::PenTouch;
+
+                if (tx < view_w * 0.45f && stick_touch_id == -1) {
+                    stick_touch_id = ev.touch.id;
+                    stick_origin_x = tx;
+                    stick_origin_y = ty;
+                } else if (ty < view_h * 0.55f) {
+                    touch_jump = true;
+                } else {
+                    touch_primary = true;
+                }
+                break;
+            }
+
+            case ALLEGRO_EVENT_TOUCH_MOVE: {
+                float tx = ev.touch.x, ty = ev.touch.y;
+                if (ev.touch.id == stick_touch_id) {
+                    constexpr float max_r = 56.0f;
+                    touch_move_x = std::clamp((tx - stick_origin_x) / max_r, -1.0f, 1.0f);
+                    touch_move_y = std::clamp((ty - stick_origin_y) / max_r, -1.0f, 1.0f);
+                } else {
+                    pointer_x = tx;
+                    pointer_y = ty;
+                }
+                break;
+            }
+
+            case ALLEGRO_EVENT_TOUCH_END:
+            case ALLEGRO_EVENT_TOUCH_CANCEL:
+                if (ev.touch.id == stick_touch_id) {
+                    stick_touch_id = -1;
+                    touch_move_x = 0.0f;
+                    touch_move_y = 0.0f;
+                } else {
+                    pointer_down = false;
+                    touch_jump = false;
+                    touch_primary = false;
+                }
+                break;
+        }
+        evaluate(map, 1.0f / 60.0f);
+    }
+
+    // Update pointer state
+    void update_pointer(float view_w, float view_h) {
+        pointer_x = 0.0f;
+        pointer_y = 0.0f;
+        pointer_down = false;
+        pointer_clicked = false;
+        pointer_id = -1;
+    }
+
+    // Consume a click
+    bool consume_click(uint32_t id) {
+        if (pointer_id == id) {
+            pointer_id = -1;
+            pointer_clicked = true;
+            return true;
+        }
+        return false;
+    }
+
+    // Get pointer ID
+    uint32_t get_pointer_id() const {
+        return pointer_id;
+    }
+
+    // Set pointer ID
+    void set_pointer_id(uint32_t id) {
+        pointer_id = id;
+    }
+
+    uint32_t pointer_id = -1;
+}
 
 } // namespace input
 

@@ -21,6 +21,15 @@ void RenderPipeline::add_pass(std::string_view id, ALLEGRO_SHADER* shader, std::
     post_passes.push_back({id, shader, true, std::move(params)});
 }
 
+void RenderPipeline::set_render_scale(float scale) {
+    this->scale = scale;
+}
+
+float RenderPipeline::get_scale() const {
+    return scale;
+}
+
+
 void RenderPipeline::execute(const std::function<void()>& draw_scene_fn, const std::function<void()>& draw_ui_fn) {
     // 1. Szene (BgShader + Parallax + EnTT World) in fbo_scene rendern
     al_set_target_bitmap(fbo_scene);

@@ -2,7 +2,7 @@
 #include <string_view>
 #include <algorithm>
 #include "render/pipeline.hpp"
-#include "render/shader_loader.hpp"
+#include "shader/shader_loader.hpp"
 #include "core/easing.hpp"
 
 struct ScreenTransition {

@@ -28,4 +28,9 @@ struct NeoTheme {
     void load_font_pack(AssetManager& assets, FontPack pack = FontPack::BrutalistPixel) {
         fonts.load_pack(assets, pack);
     }
+
+    // Helper: Returns ink color for normal state, accent for hover/active
+    ALLEGRO_COLOR get_color(bool hovered, bool pressed) const {
+        return hovered ? accent : ink;
+    }
 };

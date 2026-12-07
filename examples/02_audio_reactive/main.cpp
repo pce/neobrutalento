@@ -165,34 +165,33 @@ int main() {
         },
 
         .on_draw_ui = [&](EngineContext& ctx) {
-            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 295.0f;
-            ctx.ui.begin_box(LayoutDir::VBox, {16, 16, 310, panel_h});
+            float panel_h = ctx.ui.panel_collapsed ? 56.0f : 310.0f;
+            ui::begin_box(ctx.ui, ui::LayoutDir::VBox, { 16, 16, 310, panel_h });
 
-            if (ctx.ui.button(ctx.ui.panel_collapsed ? "[+] AUDIO DSP LAB" : "[-] AUDIO DSP LAB", 40.0f, FontRole::Title)) {
+            if (ui::button(ctx.ui, ctx.ui.panel_collapsed ? "[+] AUDIO DSP LAB" : "[-] AUDIO DSP LAB", 40.0f, FontRole::Title)) {
                 ctx.ui.panel_collapsed = !ctx.ui.panel_collapsed;
             }
             if (!ctx.ui.panel_collapsed) {
-                ui_panels::themed_slider(ctx.ui, "BITCRUSH", demo.bitcrush_mix, 0.0f, 1.0f);
-                ui_panels::themed_slider(ctx.ui, "RING MOD HZ", demo.ring_mod_hz, 0.0f, 880.0f);
-                ui_panels::themed_slider(ctx.ui, "BEAT THRESH", demo.beat_threshold, 0.25f, 0.90f);
+                ui::slider(ctx.ui, "BITCRUSH", demo.bitcrush_mix, 0.0f, 1.0f);
+                ui::slider(ctx.ui, "RING MOD HZ", demo.ring_mod_hz, 0.0f, 880.0f);
+                ui::slider(ctx.ui, "BEAT THRESH", demo.beat_threshold, 0.25f, 0.90f);
 
-                if (ctx.ui.button(str_fmt("DECIMATE: %dx (%d Hz)",
-                                  demo.downsample_factor, 44100 / demo.downsample_factor), 30.0f, FontRole::Mono)) {
+                if (ui::button(ctx.ui, str_fmt("DECIMATE: %dx (%d Hz)", demo.downsample_factor, 44100 / demo.downsample_factor), 30.0f, FontRole::Mono)) {
                     demo.downsample_factor = (demo.downsample_factor >= 16) ? 1 : (demo.downsample_factor * 2);
                 }
-
-                if (ctx.ui.button(demo.auto_glitch_on_beat ? "BEAT GLITCH: ON" : "BEAT GLITCH: OFF", 30.0f)) {
-                    demo.auto_glitch_on_beat = !demo.auto_glitch_on_beat;
+                if (ui::button(ctx.ui, demo.auto_glitch_on_beat ? "BEAT GLITCH: ON" : "BEAT GLITCH: OFF", 30.0f)) {
+                     demo.auto_glitch_on_beat = !demo.auto_glitch_on_beat;
                 }
-
-                if (ctx.ui.button("RESET DSP FX", 30.0f)) {
+                if (ui::button(ctx.ui, "RESET DSP FX", 30.0f)) {
                     demo.bitcrush_mix = 0.0f;
                     demo.downsample_factor = 1;
                     demo.ring_mod_hz = 0.0f;
                 }
             }
-            ctx.ui.end_box();
+            ui::end_box(ctx.ui);
         }
+
+
     });
     return 0;
 }

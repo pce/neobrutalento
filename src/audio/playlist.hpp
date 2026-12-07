@@ -34,6 +34,7 @@ struct PlaylistEngine {
     bool init(std::vector<std::string> initial_tracks = {});
     bool load_track(int index, bool auto_play = true);
     void toggle_play();
+    void toggle_play_pause();
     void next();
     void prev();
     void set_volume(float vol);
