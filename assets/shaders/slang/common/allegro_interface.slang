@@ -31,3 +31,7 @@ public uniform float2   uFocalPoint;        // Normalized screen focal point [0.
 public uniform float    uIntensity;         // Primary effect mix / strength [0.0 .. 1.0]
 public uniform float    uParamA;            // Custom material parameter A (MaterialSurface::param_a)
 public uniform float    uParamB;            // Custom material parameter B (MaterialSurface::param_b)
+
+// --- Color Palette for Tone Mapping & Dithering ---
+public uniform float4    uPalette[4];        // 4-color palette (RGBA, each 4 bytes = 16 bytes total)
+public uniform bool      use_palette = false; // If true, use palette for color mapping
