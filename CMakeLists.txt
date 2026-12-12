@@ -48,10 +48,12 @@ set(WANT_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WANT_DEMO OFF CACHE BOOL "" FORCE)
 set(WANT_DOCS OFF CACHE BOOL "" FORCE)
 
+FetchContent_MakeAvailable(entt allegro5)
+
 # 3. Fetch KTX-Software (Official archive)
 FetchContent_Declare(
   KTX-Software
-  URL "https://github.com/brendaberry/KTX-Software"
+  URL "https://github.com/KhronosGroup/KTX-Software/archive/refs/heads/main.tar.gz"
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
@@ -109,20 +111,6 @@ if(EMSCRIPTEN)
   add_compile_options("-sUSE_SDL=2")
 endif()
 
-# Enable TTF addon if FreeType is available (native builds)
-find_package(PkgConfig)
-if(PkgConfig_FOUND)
-  pkg_check_modules(FREETYPE freetype2)
-  if(FREETYPE_FOUND)
-    set(ALLEGRO_TTF ON CACHE BOOL "" FORCE)
-    set(WANT_TTF ON CACHE BOOL "" FORCE)
-    target_include_directories(engine_core PRIVATE ${FREETYPE_INCLUDE_DIRS})
-    target_link_libraries(engine_core PRIVATE ${FREETYPE_LIBRARIES})
-  endif()
-endif()
-
-FetchContent_MakeAvailable(entt allegro5)
-
 # 3. Reusable Engine Core Static Library
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
@@ -167,6 +155,18 @@ endif()
 
 if(TARGET allegro_ttf)
   target_link_libraries(engine_core PUBLIC allegro_ttf)
+endif()
+
+# Enable TTF addon if FreeType is available (native builds)
+find_package(PkgConfig)
+if(PkgConfig_FOUND)
+  pkg_check_modules(FREETYPE freetype2)
+  if(FREETYPE_FOUND)
+    set(ALLEGRO_TTF ON CACHE BOOL "" FORCE)
+    set(WANT_TTF ON CACHE BOOL "" FORCE)
+    target_include_directories(engine_core PRIVATE ${FREETYPE_INCLUDE_DIRS})
+    target_link_libraries(engine_core PRIVATE ${FREETYPE_LIBRARIES})
+  endif()
 endif()
 
 if(TARGET ktx)
