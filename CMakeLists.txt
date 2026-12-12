@@ -1,6 +1,19 @@
 cmake_minimum_required(VERSION 3.25)
 project(AllegroProject LANGUAGES C CXX)
 
+# Check for LunaSVG (optional, for SVG baking)
+# Moved below add_library(engine_core) to avoid CMake errors
+# set(HAVE_LUNASVG OFF)
+# find_package(PkgConfig)
+# if(PkgConfig_FOUND)
+#   pkg_check_modules(LUNASVG lunasvg)
+#   if(LUNASVG_FOUND)
+#     set(HAVE_LUNASVG ON)
+#     target_include_directories(engine_core PRIVATE ${LUNASVG_INCLUDE_DIRS})
+#     target_link_libraries(engine_core PRIVATE ${LUNASVG_LIBRARIES})
+#   endif()
+# endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -34,6 +47,20 @@ set(WANT_TESTS OFF CACHE BOOL "" FORCE)
 set(WANT_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WANT_DEMO OFF CACHE BOOL "" FORCE)
 set(WANT_DOCS OFF CACHE BOOL "" FORCE)
+
+# 3. Fetch KTX-Software (Official archive)
+FetchContent_Declare(
+  KTX-Software
+  URL "https://github.com/brendaberry/KTX-Software"
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
+set(KTX_FEATURE_TOOLS        OFF CACHE BOOL "" FORCE)
+set(KTX_FEATURE_TESTS        OFF CACHE BOOL "" FORCE)
+set(KTX_FEATURE_LOADTEST_APPS "" CACHE STRING "" FORCE)
+set(KTX_FEATURE_DOC          OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(KTX-Software)
 
 if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "" FORCE)
@@ -82,12 +109,28 @@ if(EMSCRIPTEN)
   add_compile_options("-sUSE_SDL=2")
 endif()
 
+# Enable TTF addon if FreeType is available (native builds)
+find_package(PkgConfig)
+if(PkgConfig_FOUND)
+  pkg_check_modules(FREETYPE freetype2)
+  if(FREETYPE_FOUND)
+    set(ALLEGRO_TTF ON CACHE BOOL "" FORCE)
+    set(WANT_TTF ON CACHE BOOL "" FORCE)
+    target_include_directories(engine_core PRIVATE ${FREETYPE_INCLUDE_DIRS})
+    target_link_libraries(engine_core PRIVATE ${FREETYPE_LIBRARIES})
+  endif()
+endif()
+
 FetchContent_MakeAvailable(entt allegro5)
 
 # 3. Reusable Engine Core Static Library
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/video/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/video/*.hpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/examples/13_cinema/video_feeder.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/examples/13_cinema/video_feeder.hpp"
 )
 list(REMOVE_ITEM ENGINE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
 
@@ -95,6 +138,9 @@ add_library(engine_core STATIC ${ENGINE_SOURCES})
 
 target_include_directories(engine_core PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/mesh_gen"
+  "${CMAKE_CURRENT_BINARY_DIR}/src/mesh_gen"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/video"
   "${entt_SOURCE_DIR}/src"
   "${allegro5_SOURCE_DIR}/include"
   "${allegro5_BINARY_DIR}/include"
@@ -110,14 +156,21 @@ target_link_libraries(engine_core PUBLIC
   allegro
   allegro_main
   allegro_font
-  allegro_primitives
   allegro_audio
   allegro_acodec
   allegro_image
 )
 
+if(TARGET allegro_primitives)
+  target_link_libraries(engine_core PUBLIC allegro_primitives)
+endif()
+
 if(TARGET allegro_ttf)
   target_link_libraries(engine_core PUBLIC allegro_ttf)
+endif()
+
+if(TARGET ktx)
+  target_link_libraries(engine_core PUBLIC ktx)
 endif()
 
 
@@ -216,29 +269,26 @@ endfunction()
 # 5. Build Framework Demo + Auto-Discover all examples/*/main.cpp
 add_allegro_app(framework_demo "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp")
 
-## 5.1 [if] with_examples:
-
+# 5.1 Auto-Discover all examples/*/main.cpp
 file(GLOB EXAMPLE_MAINS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/examples/*/main.cpp")
-foreach(EX_MAIN ${EX_MAINS})
-   get_filename_component(EX_DIR "${EX_MAIN}" DIRECTORY)
-   get_filename_component(EX_NAME "${EX_DIR}" NAME)
-   string(REGEX REPLACE "^([0-9]+)_" "" EX_NAME "${EX_NAME}")
-   add_allegro_app("${EX_NAME}" "${EX_MAIN}")
+foreach(EX_MAIN ${EXAMPLE_MAINS})
+  get_filename_component(EX_DIR "${EX_MAIN}" DIRECTORY)
+  get_filename_component(EX_NAME "${EX_DIR}" NAME)
+  # Strip leading digits + underscore only (e.g. "03_fallen_walls" -> "fallen_walls", "11_allegro5entt" -> "allegro5entt")
+  string(REGEX REPLACE "^[0-9]+_" "" EX_NAME "${EX_NAME}")
+  string(TOLOWER "${EX_NAME}" EX_NAME)
+  add_allegro_app("${EX_NAME}" "${EX_MAIN}")
 endforeach()
 
 
-## 5.2 [if] with_games:
-
-file(GLOB APP_MAINS CONFIGURE_DEPENDS
-  # "${CMAKE_CURRENT_SOURCE_DIR}/examples/*/main.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/games/*/main.cpp"
-)
-
-foreach(APP_MAIN ${APP_MAINS})
-  get_filename_component(APP_DIR "${APP_MAIN}" DIRECTORY)
-  get_filename_component(APP_NAME "${APP_DIR}" NAME)
-  string(REGEX REPLACE "^([0-9]+)_" "" APP_NAME "${APP_NAME}")
-  add_allegro_app("${APP_NAME}" "${APP_MAIN}")
+# 5.2 Auto-Discover all games/*/main.cpp
+file(GLOB GAME_MAINS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/games/*/main.cpp")
+foreach(GAME_MAIN ${GAME_MAINS})
+  get_filename_component(GAME_DIR "${GAME_MAIN}" DIRECTORY)
+  get_filename_component(GAME_NAME "${GAME_DIR}" NAME)
+  string(REGEX REPLACE "^[0-9]+_" "" GAME_NAME "${GAME_NAME}")
+  string(TOLOWER "${GAME_NAME}" GAME_NAME)
+  add_allegro_app("${GAME_NAME}" "${GAME_MAIN}")
 endforeach()
 
 
