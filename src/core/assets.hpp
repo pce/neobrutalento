@@ -1,3 +1,8 @@
+// @tag: CORE // ASSETS
+// @title: AssetManager
+// @desc:
+
+
 #pragma once
 #include <allegro5/allegro.h>
 #include <allegro5/allegro_audio.h>
@@ -53,7 +58,7 @@ struct AssetManager {
         std::string frag_full = resolve(frag_rel);
         std::string vert_full = resolve(vert_rel);
 
-        ALLEGRO_SHADER* sh = al_create_shader(ALLEGRO_SHADER_GLSL);
+        ALLEGRO_SHADER* sh = al_create_shader(ALLEGRO_SHADER_AUTO);
         if (!sh) return nullptr;
 
         if (!al_attach_shader_source_file(sh, ALLEGRO_VERTEX_SHADER, vert_full.c_str()) ||
@@ -113,7 +118,9 @@ struct AssetManager {
         std::string key = str_fmt("%s#%d", std::string(rel_path).c_str(), size);
         if (auto it = fonts.find(key); it != fonts.end()) return it->second;
 #ifdef HAS_ALLEGRO_TTF
+#ifdef ALLEGRO_TTF
         f = al_load_ttf_font(resolve(rel_path).c_str(), size, 0);
+#endif
 #endif
         return fonts[key] = f ? f : al_create_builtin_font();
     }

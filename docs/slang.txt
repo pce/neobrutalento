@@ -1,0 +1,101 @@
+SLANG SHADER LANGUAGE PRIMER // SPEC, SYNTAX & ENGINE GOTCHAS
+============================================================
+
+1. OVERVIEW & WHY SLANG
+-----------------------
+Slang is an HLSL-derived shader language with modern modules, generics,
+and multi-target compilation via `slangc` (shipped in the Vulkan SDK).
+In this engine, `.slang` files under `assets/shaders/slang/` act as the
+single source of truth compiled via `./scripts/compile_slang.sh` into:
+  - glsl_330/   Desktop OpenGL 3.3 Core (.glsl)
+  - glsl_es/    WebGL 2 / GLSL ES 3.00 (.glsl)
+  - vulkan/     Desktop Vulkan SPIR-V (.spv) & GLSL 450 (.glsl)
+  - vulkan_es/  Mobile Vulkan ES SPIR-V (.spv)
+  - metal/      Apple Metal Shading Language (.metal for macOS / iOS / tvOS)
+
+2. ENTRY POINTS & STAGE ATTRIBUTES
+----------------------------------
+Unlike raw GLSL where `main()` is implicit, Slang explicitly annotates each
+shader stage in the same file:
+
+  [shader("vertex")]
+  VsOut vs_main(AllegroVsIn input) { ... }
+
+  [shader("fragment")]
+  float4 fs_main(VsOut input) : SV_Target0 { ... }
+
+  [shader("compute")]
+  [numthreads(8, 8, 1)]
+  void cs_main(uint3 tid : SV_DispatchThreadID) { ... }
+
+3. CORE TYPES & HLSL-STYLE INTRINSICS (VS. GLSL)
+------------------------------------------------
+Slang uses HLSL vector/matrix naming and intrinsics, which `slangc` lowers
+automatically to GLSL `vec*` / `mat*` or Metal `float*` / `float4x4`:
+
+  Slang / HLSL          GLSL Equivalent        Notes
+  --------------------  ---------------------  -------------------------------
+  float2 / float3 / 4   vec2 / vec3 / vec4     Also int2, uint3, bool4
+  float4x4              mat4                   Row-major by default in Slang!
+  mul(M, v)             M * v                  Always use mul(), never M * v
+  lerp(a, b, t)         mix(a, b, t)           Linear interpolation
+  frac(x)               fract(x)               Fractional part
+  saturate(x)           clamp(x, 0.0, 1.0)     Zero-cost modifier on mobile GPUs
+  ddx(x) / ddy(x)       dFdx(x) / dFdy(x)      Screen-space partial derivatives
+  tex.Sample(uv)        texture(tex, uv)       Combined Sampler2D syntax
+
+4. MODULES & IMPORTS (`common/allegro_interface.slang`)
+-------------------------------------------------------
+Slang replaces fragile C `#include` chains with true semantic modules:
+
+  // In assets/shaders/slang/common/allegro_interface.slang:
+  module allegro_interface;
+  public uniform float iTime;
+  public float hash21(float2 p) { ... }
+
+  // In any shader:
+  import allegro_interface;
+
+Pass `-I assets/shaders/slang/common` to `slangc` so module imports resolve.
+
+5. NOT-SO-OBVIOUS FACTS & ENGINE GOTCHAS
+----------------------------------------
+A. Matrix Multiplication Order (`mul(al_projview_matrix, pos)`):
+   Slang defaults to row-major matrix storage, whereas OpenGL/Allegro passes
+   column-major `al_projview_matrix`. Using `mul(al_projview_matrix, pos)`
+   produces the exact column-vector multiplication expected by Allegro 5.
+
+B. GLSL ES Profile Flag in `slangc`:
+   `slangc` does NOT accept `-profile glsl_300_es` or `-profile glsl_es_300`.
+   Compile with `-target glsl -profile glsl_330` and replace the `#version 330`
+   header with `#version 300 es` + `precision highp float; precision highp int;`
+   (automated inside `./scripts/compile_slang.sh`).
+
+C. Combined Samplers vs. Separate Texture2D + SamplerState:
+   - Allegro 5 OpenGL/WebGL binds textures as combined GLSL samplers (`sampler2D`).
+     Declare `Sampler2D al_tex;` and call `al_tex.Sample(uv)` for seamless GLSL
+     and Metal emission.
+   - If you use separate `Texture2D gTex` + `SamplerState gSamp`, `slangc`
+     synthesizes combined samplers (`gTex_gSamp`) for GLSL targets, which may
+     not match Allegro's `al_set_shader_sampler("gTex", ...)` uniform name!
+
+D. Constant Buffer Alignment (`ConstantBuffer<T>`):
+   For zero-copy C++ struct uploads (`alignas(16)`), pad structs to 16-byte
+   multiples and avoid `float3` followed immediately by `float` unless packed
+   into a `float4`. Use `static_assert(sizeof(CppStruct) == ExpectedBytes)`.
+
+E. Loop Unrolling & Dynamic Bounds in WebGL:
+   WebGL ES 1.00/3.00 rejects dynamic loop bounds on older mobile drivers.
+   Use fixed upper bounds with `[unroll]` and an early `break`:
+     [unroll]
+     for (int i = 0; i < MAX_LIGHTS; ++i) {
+         if (i >= uLightCount) break;
+         ...
+     }
+
+6. WORKFLOW COMMANDS
+--------------------
+  ./scripts/compile_slang.sh           # Incremental build (only newer .slang)
+  ./scripts/compile_slang.sh --force   # Recompile all targets in place
+  ./scripts/compile_slang.sh --clean   # Wipe generated shaders & rebuild all
+  ./scripts/build_docs.sh              # Regenerate HTML docs including this guide

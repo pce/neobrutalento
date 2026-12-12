@@ -85,7 +85,9 @@ inline void run_game_app(GameHooks hooks) {
     al_init_primitives_addon();
     al_init_font_addon();
 #ifdef HAS_ALLEGRO_TTF
+#ifdef ALLEGRO_TTF
     al_init_ttf_addon();
+#endif
 #endif
     al_init_image_addon();
 

@@ -9,6 +9,7 @@
 #include "world/components.hpp"
 #include "world/behaviors.hpp"
 #include "gfx/animation.hpp"
+#include "gfx/material_surface.hpp"
 #include "ui/theme.hpp"
 #include "core/easing.hpp"
 

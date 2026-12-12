@@ -1,5 +1,5 @@
 #version 100 es
-// Optimized cinematic blur post-processing with DoF, color grading, and noise
+// Cinematic blur post-processing with radial blur, DoF, color grading, and noise
 // WebGL / GLSL ES 1.00 compatible
 
 precision mediump float;
@@ -9,6 +9,7 @@ uniform sampler2D videoTexture;
 uniform vec2 resolution;
 uniform float blurAmount;
 uniform vec2 focusPoint = vec2(0.5, 0.5);
+uniform float blurRadius = 0.5;  // Radius of the blur circle (0.0 = none, 1.0 = full screen)
 uniform float depthOfField = 0.0;
 uniform float contrast = 1.0;
 uniform float colorGrade = 0.0;
@@ -19,21 +20,26 @@ float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 313.7))) * 43758.5453123);
 }
 
-// Optimized box blur with shared kernel
+// Radial blur effect
 void main() {
+    // Calculate distance from focus point
+    vec2 dir = gl_FragCoord.xy - focusPoint;
+    float dist = length(dir);
+    
+    // Create texel offset for blur sampling
     vec2 tex_offset = 1.0 / resolution;
     
-    // Calculate focus distance based on distance from focus point
-    float dist = length(gl_FragCoord.xy - focusPoint);
-    float focus_dist = 0.05 + dist * 0.3;
+    // Create radial blur mask
+    float blurMask = smoothstep(0.0, blurRadius, dist);
     
-    // Apply depth of field blur
-    float blur = blurAmount * (1.0 - smoothstep(0.0, 1.0, focus_dist * depthOfField));
+    // Apply depth of field falloff
+    float focus_dist = 0.05 + dist * 0.3;
+    float dof = blurAmount * (1.0 - smoothstep(0.0, 1.0, focus_dist * depthOfField));
     
     // Sample with blur kernel (box blur)
     vec3 result = texture2D(videoTexture, gl_FragCoord.xy).rgb;
     
-    if (blur > 0.001) {
+    if (dof > 0.001) {
         // 3x3 box blur kernel
         float kernel[9] = float[](0.042, 0.084, 0.042, 0.084, 1.0, 0.084, 0.042, 0.084, 0.042);
         vec3 sample[9];
@@ -65,19 +71,12 @@ void main() {
         result += (grain - 0.5) * noiseIntensity * 0.05;
     }
     
-    // Recalculate focus distance for final output
-    float final_dist = length(gl_FragCoord.xy - focusPoint);
-    float final_blur = blurAmount * (1.0 - smoothstep(0.0, 1.0, final_dist * depthOfField));
+    // Apply radial blur mask
+    result *= blurMask;
     
-    // Final blur pass for consistency
-    if (final_blur > 0.001) {
-        float kernel[9] = float[](0.042, 0.084, 0.042, 0.084, 1.0, 0.084, 0.042, 0.084, 0.042);
-        vec3 sample[9];
-        for (int i = 0; i < 9; i++) {
-            sample[i] = texture2D(videoTexture, gl_FragCoord.xy + vec2(tex_offset.x * (i % 3 - 1), tex_offset.y * ((i / 3) - 1))).rgb;
-        }
-        result = dot(sample, kernel);
-    }
+    // Add vignette effect
+    float vignette = 1.0 - smoothstep(0.0, 0.5, dist);
+    result *= vignette;
     
     gl_FragColor = vec4(result, 1.0);
 }

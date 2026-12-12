@@ -1,0 +1,79 @@
+
+Why This Works Cleanly in Both Engines?
+
+
+Zero rendering/audio dependencies: FsmState and step_fsm operate purely on entt::registry and uint32_t state IDs.
+Predictable transition order: Explicit requests (request_fsm_state) run first, followed by highest-priority condition rules (priority), with just_entered set once on entry so frame-0 logic is easy to spot.
+
+
+in allegro5
+
+```cpp
+step_fsm(reg, dt, [&](entt::registry& r, entt::entity e, uint32_t, uint32_t new_state) {
+    if (auto* seq = r.try_get<SequencePlayer>(e)) {
+        if (new_state == ActorAnimState::Idle) {
+            seq->clip = FrameSequence{.clip_id = "idle", .start_frame = 0, .frame_count = 4, .fps = 6.0f, .loop = true};
+        } else if (new_state == ActorAnimState::Walk) {
+            seq->clip = FrameSequence{
+                .clip_id = "walk", .start_frame = 4, .frame_count = 8, .fps = 12.0f, .loop = true,
+                .trigger_on_frame = 2, .trigger_tag = "footstep"
+            };
+        } else if (new_state == ActorAnimState::Dash) {
+            seq->clip = FrameSequence{.clip_id = "dash", .start_frame = 12, .frame_count = 4, .fps = 18.0f, .loop = false};
+        }
+        seq->elapsed_sec = 0.0f;
+        seq->last_fired_frame = -1;
+    }
+});
+
+```
+
+in sdl3
+```
+step_fsm(reg, dt, [&](entt::registry& r, entt::entity e, uint32_t, uint32_t new_state) {
+    if (new_state == ActorAnimState::Dash && fx_bus) {
+        fx_bus->emit_random_mono("dash_fx", {"assets://audio/dash.wav"}, 0.9f, 0.25f);
+    }
+    if (auto* sprite = r.try_get<SvgSpriteActor>(e)) {
+        sprite->active_state = static_cast<SpriteActorState>(new_state);
+    }
+});
+```
+
+
+
+```cpp
+FsmState fsm{};
+fsm.current_state = ActorAnimState::Idle;
+fsm.rules = {
+    // Idle -> Walk when horizontal speed > 0.2f
+    FsmTransitionRule{
+        .from_state = ActorAnimState::Idle,
+        .to_state   = ActorAnimState::Walk,
+        .condition  = [](entt::registry& r, entt::entity e, float) {
+            const auto* sp = r.try_get<Spatial2D>(e);
+            return sp && std::abs(sp->vel.x) > 0.2f;
+        },
+        .priority = 1
+    },
+    // Walk -> Idle when horizontal speed drops below 0.2f
+    FsmTransitionRule{
+        .from_state = ActorAnimState::Walk,
+        .to_state   = ActorAnimState::Idle,
+        .condition  = [](entt::registry& r, entt::entity e, float) {
+            const auto* sp = r.try_get<Spatial2D>(e);
+            return !sp || std::abs(sp->vel.x) <= 0.2f;
+        },
+        .priority = 1
+    },
+    // Dash automatically returns to Walk after 0.22s
+    FsmTransitionRule{
+        .from_state = ActorAnimState::Dash,
+        .to_state   = ActorAnimState::Walk,
+        .condition  = [](entt::registry&, entt::entity, float t_state) {
+            return t_state >= 0.22f;
+        },
+        .priority = 10
+    }
+};
+reg.emplace<FsmState>(actor, std::move(fsm));

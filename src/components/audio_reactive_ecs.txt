@@ -1,0 +1,57 @@
+enum DancerState : uint32_t {
+    Groove = 0,
+    Drop   = 1
+};
+
+auto speaker = reg.create();
+reg.emplace<Spatial2D>(speaker, Spatial2D{
+    .pos   = {640.0f, 360.0f},
+    .scale = {1.0f, 1.0f}
+});
+reg.emplace<SpatialTarget2D>(speaker, SpatialTarget2D{
+    .target_pos   = {640.0f, 360.0f},
+    .target_scale = {1.0f, 1.0f},
+    .ease         = EaseSpec{.style = EaseStyle::ExpSnap, .damping_rate = 18.0f}
+});
+reg.emplace<AudioScaleDriver>(speaker, AudioScaleDriver{
+    .base_scale  = {1.0f, 1.0f},
+    .scale_boost = {0.40f, 0.40f},
+    .band        = AudioBand::Bass,
+    .sensitivity = 1.0f
+});
+
+FsmState fsm{};
+fsm.current_state = DancerState::Groove;
+fsm.rules = {
+    // Return from Drop back to Groove once beat_pulse subsides after at least 0.35s
+    FsmTransitionRule{
+        .from_state = DancerState::Drop,
+        .to_state   = DancerState::Groove,
+        .condition  = [](entt::registry&, entt::entity, float t_state) {
+            return t_state >= 0.35f;
+        },
+        .priority = 5
+    }
+};
+reg.emplace<FsmState>(speaker, std::move(fsm));
+reg.emplace<AudioFsmTrigger>(speaker, AudioFsmTrigger{
+    .band              = AudioBand::BeatPulse,
+    .threshold         = 0.85f,
+    .target_state      = DancerState::Drop,
+    .required_from_state = DancerState::Groove,
+    .min_retrigger_sec = 0.45f
+});Frame Loop Order
+C++
+const AudioReactivitySnapshot snap = analyzer.analyze(pcm_scratch, dt);
+
+step_audio_scale_drivers(reg, snap);
+step_spatial_targets_2d(reg, dt);
+resolve_world_spatial_2d(reg);
+
+step_audio_fsm_triggers(reg, snap, dt);
+step_fsm(reg, dt, [&](entt::registry& r, entt::entity e, uint32_t, uint32_t new_state) {
+    // React to state change in Allegro 5 or SDL_GPU (swap clip, tint, or FX)
+});
+Practical Notes
+Why SpatialTarget2D pairs so well with AudioScaleDriver: Updating target_scale lets step_spatial_targets_2d smooth out frame-to-frame PCM spikes, while setting AudioScaleDriver directly on an entity with only Spatial2D snaps scale immediately when you want raw punch.
+Preventing beat chatter: Tune min_retrigger_sec and threshold together so rapid hi-hats or snare rolls don't bounce an entity in and out of a state every 50 ms.
